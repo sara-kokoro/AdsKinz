@@ -17,6 +17,15 @@ async def main():
     ssl = 'require' if 'ssl=require' in settings.DATABASE_URL else None
     conn = await asyncpg.connect(url, ssl=ssl, statement_cache_size=0)
     try:
+        # Sur une base neuve, cette table n'existe pas encore : Alembic la
+        # créerait lui-même en VARCHAR(32), avant même que l'ALTER ci-dessous
+        # ait une table à élargir. On la crée donc d'abord, déjà large, pour
+        # que les deux cas (base neuve ou base existante) soient couverts.
+        await conn.execute(
+            'CREATE TABLE IF NOT EXISTS alembic_version ('
+            'version_num VARCHAR(255) NOT NULL, '
+            'CONSTRAINT alembic_version_pkc PRIMARY KEY (version_num))'
+        )
         await conn.execute(
             'ALTER TABLE IF EXISTS alembic_version '
             'ALTER COLUMN version_num TYPE VARCHAR(255)'
