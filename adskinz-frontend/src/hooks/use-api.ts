@@ -1,0 +1,42 @@
+import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { api } from "@/lib/api/endpoints";
+import { errorMessage } from "@/lib/errors";
+
+export const q = {
+  wallet: queryOptions({ queryKey: ["wallet"], queryFn: api.wallet.get, staleTime: 10_000 }),
+  ledger: queryOptions({ queryKey: ["wallet", "ledger"], queryFn: api.wallet.ledger }),
+  deposits: queryOptions({ queryKey: ["deposits"], queryFn: api.wallet.deposits }),
+  withdrawals: queryOptions({ queryKey: ["withdrawals"], queryFn: api.wallet.withdrawals }),
+  campaigns: queryOptions({ queryKey: ["campaigns"], queryFn: api.campaigns.list }),
+  campaign: (id: string) => queryOptions({ queryKey: ["campaign", id], queryFn: () => api.campaigns.get(id) }),
+  advStats: queryOptions({ queryKey: ["advertiser", "stats"], queryFn: api.campaigns.stats }),
+  pubStats: queryOptions({ queryKey: ["publisher", "stats"], queryFn: api.channels.publisherStats }),
+  channels: queryOptions({ queryKey: ["channels"], queryFn: api.channels.list }),
+  channel: (id: string) => queryOptions({ queryKey: ["channel", id], queryFn: () => api.channels.get(id) }),
+  channelStats: (id: string) => queryOptions({ queryKey: ["channel", id, "stats"], queryFn: () => api.channels.stats(id) }),
+  miniapps: queryOptions({ queryKey: ["miniapps"], queryFn: api.miniapps.list }),
+  miniapp: (id: string) => queryOptions({ queryKey: ["miniapp", id], queryFn: () => api.miniapps.get(id) }),
+  notifications: queryOptions({ queryKey: ["notifications"], queryFn: api.account.notifications }),
+  referrals: queryOptions({ queryKey: ["referrals"], queryFn: api.account.referrals }),
+  depositAddress: (n: string) => queryOptions({ queryKey: ["deposit-address", n], queryFn: () => api.wallet.depositAddress(n), staleTime: 60_000 }),
+};
+
+/** Mutation that shows the translated error toast and invalidates the given keys on success. */
+export function useApiMutation<TVars, TData>(
+  fn: (v: TVars) => Promise<TData>,
+  opts: { invalidate?: unknown[][]; success?: string; onSuccess?: (d: TData) => void } = {},
+) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: (d) => {
+      opts.invalidate?.forEach((k) => qc.invalidateQueries({ queryKey: k }));
+      if (opts.success) toast.success(opts.success, { duration: 3000 });
+      opts.onSuccess?.(d);
+    },
+    onError: (e) => {
+      toast.error(errorMessage(e), { duration: 6000 });
+    },
+  });
+}
