@@ -1,4 +1,24 @@
 export type Mode = "advertiser" | "publisher";
+/** Réponse brute de GET/PATCH /auth/me : un endpoint "auth", donc en snake_case,
+ * sans conversion automatique. Le reste de l'app ne lit jamais ce type
+ * directement : voir `User` ci-dessous et `toUser()` dans endpoints.ts. */
+export type RawUserProfile = {
+  id: string;
+  email: string | null;
+  email_verified: boolean;
+  has_password: boolean;
+  telegram_linked: boolean;
+  telegram_username: string | null;
+  role: Mode;
+  active_mode: Mode | null;
+  display_name: string | null;
+  country: string | null;
+  balance: number;
+  created_at: string | null;
+};
+/** Forme adaptée pour les composants : camelCase, avec des valeurs par
+ * défaut pour ce que /auth/me ne fournit pas (le statut Premium vit sur
+ * AdvertiserStats.isPremium, le code de parrainage sur /advertiser|publisher/referrals). */
 export type User = {
   id: string;
   displayName: string;
@@ -7,8 +27,6 @@ export type User = {
   telegramUsername: string | null;
   avatarUrl: string | null;
   activeMode: Mode;
-  plan: "free" | "premium";
-  referralCode: string;
   hasPassword: boolean;
 };
 export type AuthTokens = {
@@ -166,5 +184,30 @@ export type DepositAddress = {
 };
 export type ExchangeQuote = { rate: number; feePercent: number; usd: number; fcfa: number };
 export type Notification = { id: string; title: string; body: string; read: boolean; createdAt: string };
-export type Stats = { impressions7d: number; clicks7d: number; spent7d: number; earned7d: number };
-export type Referrals = { code: string; count: number; earned: number; ratePercent: number };
+export type AdvertiserStats = {
+  balance: number;
+  activeBudget: number;
+  totalImpressions: number;
+  impressionsMonth: number;
+  clicks30: number;
+  ctr: number;
+  spend: number;
+  activeCampaigns: number;
+  pendingCampaigns: number;
+  daily: number[];
+  isPremium: boolean;
+  premiumExpiresAt: string | null;
+  premiumAutoRenew: boolean;
+  premiumMonthlyPrice: number;
+};
+export type PublisherStats = {
+  availableBalance: number;
+  heldBalance: number;
+  lifetimeEarnings: number;
+  impressions30: number;
+  clicks30: number;
+  activeChannels: number;
+  activeMiniApps: number;
+  daily: number[];
+};
+export type Referrals = { code: string; link: string; referredCount: number; totalEarned: number; commissionRate: number };

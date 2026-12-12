@@ -2,6 +2,7 @@ import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query
 import { toast } from "sonner";
 import { api } from "@/lib/api/endpoints";
 import { errorMessage } from "@/lib/errors";
+import type { Mode } from "@/lib/api/types";
 
 export const q = {
   wallet: queryOptions({ queryKey: ["wallet"], queryFn: api.wallet.get, staleTime: 10_000 }),
@@ -21,7 +22,7 @@ export const q = {
   miniapps: queryOptions({ queryKey: ["miniapps"], queryFn: api.miniapps.list, select: (r) => r.items }),
   miniapp: (id: string) => queryOptions({ queryKey: ["miniapp", id], queryFn: () => api.miniapps.get(id) }),
   notifications: queryOptions({ queryKey: ["notifications"], queryFn: api.account.notifications }),
-  referrals: queryOptions({ queryKey: ["referrals"], queryFn: api.account.referrals }),
+  referrals: (mode: Mode) => queryOptions({ queryKey: ["referrals", mode], queryFn: () => api.account.referrals(mode) }),
   depositAddress: (n: string) => queryOptions({ queryKey: ["deposit-address", n], queryFn: () => api.wallet.depositAddress(n), staleTime: 60_000 }),
 };
 

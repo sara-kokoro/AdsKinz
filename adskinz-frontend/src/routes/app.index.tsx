@@ -20,12 +20,13 @@ function Home() {
   const { user, activeMode } = useAuth();
   const adv = activeMode === "advertiser";
   const wallet = useQuery(q.wallet);
-  const stats = useQuery(adv ? q.advStats : q.pubStats);
+  const advStats = useQuery({ ...q.advStats, enabled: adv });
+  const pubStats = useQuery({ ...q.pubStats, enabled: !adv });
   const camps = useQuery({ ...q.campaigns, enabled: adv });
   const chans = useQuery({ ...q.channels, enabled: !adv });
   const apps = useQuery({ ...q.miniapps, enabled: !adv });
   const ledger = useQuery(q.ledger);
-  const refs = useQuery({ ...q.referrals, enabled: !adv });
+  const refs = useQuery({ ...q.referrals(activeMode), enabled: !adv });
   const sortedCampaigns = [...(camps.data ?? [])].sort((a, b) => Number(a.budget > 0) - Number(b.budget > 0));
   const activeChannels = (chans.data ?? []).filter((c) => c.status === "active").length;
   const activeApps = (apps.data ?? []).filter((a) => a.status === "active").length;
@@ -61,14 +62,25 @@ function Home() {
         </div>
       </div>
 
-      <Section title="Les 7 derniers jours" subtitle="Les chiffres essentiels, sans tableau compliqué.">
-        <Q q={stats}>{(s) => <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <StatCard label="Vues" value={fmtInt(s.impressions7d)} icon={Eye} hint="sur tes diffusions" />
-          <StatCard label="Clics" value={fmtInt(s.clicks7d)} icon={MousePointer2} hint="visites générées" />
-          <StatCard label={adv ? "Dépensé" : "Gagné"} value={fmtUsd(adv ? s.spent7d : s.earned7d)} icon={CircleDollarSign} hint="sur la période" />
-          <StatCard label="Taux de clic" value={`${s.impressions7d ? ((s.clicks7d / s.impressions7d) * 100).toFixed(2) : "0.00"} %`} icon={ArrowUpRight} hint="clics / vues" />
-        </div>}</Q>
-      </Section>
+      {adv ? (
+        <Section title="Vue d'ensemble" subtitle="Les chiffres essentiels, sans tableau compliqué.">
+          <Q q={advStats}>{(s) => <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <StatCard label="Vues ce mois" value={fmtInt(s.impressionsMonth)} icon={Eye} hint="sur tes diffusions" />
+            <StatCard label="Clics (30 j)" value={fmtInt(s.clicks30)} icon={MousePointer2} hint="visites générées" />
+            <StatCard label="Dépensé" value={fmtUsd(s.spend)} icon={CircleDollarSign} hint="total en cours" />
+            <StatCard label="Taux de clic" value={`${(s.ctr * 100).toFixed(2)} %`} icon={ArrowUpRight} hint="clics / vues" />
+          </div>}</Q>
+        </Section>
+      ) : (
+        <Section title="Vue d'ensemble" subtitle="Les chiffres essentiels, sans tableau compliqué.">
+          <Q q={pubStats}>{(s) => <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <StatCard label="Vues (30 j)" value={fmtInt(s.impressions30)} icon={Eye} hint="sur tes supports" />
+            <StatCard label="Clics (30 j)" value={fmtInt(s.clicks30)} icon={MousePointer2} hint="visites générées" />
+            <StatCard label="Gagné au total" value={fmtUsd(s.lifetimeEarnings)} icon={CircleDollarSign} hint="depuis le début" />
+            <StatCard label="Taux de clic" value={`${s.impressions30 ? ((s.clicks30 / s.impressions30) * 100).toFixed(2) : "0.00"} %`} icon={ArrowUpRight} hint="clics / vues" />
+          </div>}</Q>
+        </Section>
+      )}
 
       <div className="grid items-start gap-7 xl:grid-cols-[1.45fr_0.55fr]">
         <div>
@@ -87,8 +99,8 @@ function Home() {
           <Section title="Activité récente" action={<Link to="/app/wallet/historique">Historique</Link>}><Q q={ledger} empty={<Empty text="Aucun mouvement pour le moment." />}>{(res) => <Ledger entries={res.items.slice(0, 5)} />}</Q></Section>
         </div>
         <aside className="space-y-4">
-          {adv && user?.plan !== "premium" && <div className="rounded-[28px] border border-magenta/30 bg-magenta/10 p-5 surface-highlight"><span className="flex h-11 w-11 items-center justify-center rounded-2xl gradient-magenta text-magenta-foreground"><Crown className="h-5 w-5" /></span><h2 className="mt-4 font-display text-[20px] font-bold">Passe à la vitesse Premium</h2><p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">Génère des affiches par IA et bénéficie d'une diffusion prioritaire.</p><div className="mt-4 flex items-end justify-between gap-3"><p className="num text-[13px] font-bold">9,99 $ <span className="font-normal text-subtle">/ 30 jours</span></p><Link to="/app/profil/premium" className="text-[13px] font-bold text-magenta">Découvrir</Link></div></div>}
-          {!adv && <Q q={refs}>{(r) => <div className={`${card} bg-magenta/5`}><span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-magenta/15 text-magenta"><Gift className="h-5 w-5" /></span><h2 className="mt-4 font-display text-[20px] font-bold">Partage, puis gagne</h2><p className="mt-2 text-[13px] text-muted-foreground">{r.ratePercent} % sur l'activité de tes filleuls, sans limite de durée.</p><button onClick={() => navigator.clipboard.writeText(`${window.location.origin}/login?ref=${r.code}`).then(() => toast.success("Lien de parrainage copié"))} className={`${btnGhost} mt-4 w-full justify-between`}><span>{r.code}</span><Copy className="h-4 w-4" /></button></div>}</Q>}
+          {adv && advStats.data && !advStats.data.isPremium && <div className="rounded-[28px] border border-magenta/30 bg-magenta/10 p-5 surface-highlight"><span className="flex h-11 w-11 items-center justify-center rounded-2xl gradient-magenta text-magenta-foreground"><Crown className="h-5 w-5" /></span><h2 className="mt-4 font-display text-[20px] font-bold">Passe à la vitesse Premium</h2><p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">Génère des affiches par IA et bénéficie d'une diffusion prioritaire.</p><div className="mt-4 flex items-end justify-between gap-3"><p className="num text-[13px] font-bold">9,99 $ <span className="font-normal text-subtle">/ 30 jours</span></p><Link to="/app/profil/premium" className="text-[13px] font-bold text-magenta">Découvrir</Link></div></div>}
+          {!adv && <Q q={refs}>{(r) => <div className={`${card} bg-magenta/5`}><span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-magenta/15 text-magenta"><Gift className="h-5 w-5" /></span><h2 className="mt-4 font-display text-[20px] font-bold">Partage, puis gagne</h2><p className="mt-2 text-[13px] text-muted-foreground">{r.commissionRate * 100} % sur l'activité de tes filleuls, sans limite de durée.</p><button onClick={() => navigator.clipboard.writeText(r.link).then(() => toast.success("Lien de parrainage copié"))} className={`${btnGhost} mt-4 w-full justify-between`}><span>{r.code}</span><Copy className="h-4 w-4" /></button></div>}</Q>}
           <div className={`${card} dot-grid`}><Smartphone className="h-5 w-5 text-primary" /><p className="mt-3 text-[14px] font-bold">Tout reste dans Telegram</p><p className="mt-1 text-[12px] leading-relaxed text-subtle">Tes annonces, tes revenus et ton portefeuille sont réunis au même endroit.</p></div>
         </aside>
       </div>

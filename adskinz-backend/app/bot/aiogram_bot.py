@@ -38,7 +38,7 @@ TELEGRAM_CAPTION_LIMIT = 1024
 # drop by hand.
 _AD_FOOTER = (
     "\n\n═══════════════════════\n"
-    '#ad <b><a href="https://adskinz.me/">Adsversite with AdsKinz</a></b>'
+    '#ad <b><a href="https://adskinz.me/">Adsversite with AdsKinz | fait ta pub ou Monetise ton canal avec adskinz</a></b>'
 )
 
 # Cosmetic-only randomisation of the CTA button on every native ad: a fresh

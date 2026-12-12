@@ -11,6 +11,9 @@ import { Logo } from "./Logo";
 export function TopBar({ onSwitch }: { onSwitch: () => void }) {
   const { user, activeMode } = useAuth();
   const wallet = useQuery(q.wallet);
+  // Le statut Premium vit sur AdvertiserStats, pas sur le compte : seul
+  // pertinent en mode annonceur, donc on ne le charge que dans ce cas.
+  const advStats = useQuery({ ...q.advStats, enabled: activeMode === "advertiser" });
   const alerts = useAlerts();
   const [hidden, setHidden] = useState(false);
   useEffect(() => setHidden(window.localStorage.getItem("adskinz.hideBalance") === "1"), []);
@@ -29,7 +32,7 @@ export function TopBar({ onSwitch }: { onSwitch: () => void }) {
         <div className="hidden min-w-0 lg:block">
           <p className="flex items-center gap-1.5 truncate text-[14px] font-semibold">
             <span className="truncate">{name}</span>
-            {user?.plan === "premium" && <span className="shrink-0 rounded-md gradient-magenta px-1.5 py-px text-[9px] font-bold text-magenta-foreground">PRO</span>}
+            {advStats.data?.isPremium && <span className="shrink-0 rounded-md gradient-magenta px-1.5 py-px text-[9px] font-bold text-magenta-foreground">PRO</span>}
           </p>
           <p className="text-[11px] text-subtle">Ton espace AdsKinz</p>
         </div>

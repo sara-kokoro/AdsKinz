@@ -1,8 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Check, Crown, Image, Sparkles, Zap } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api/endpoints";
-import { useApiMutation } from "@/hooks/use-api";
-import { meKey, useAuth } from "@/lib/auth";
+import { q, useApiMutation } from "@/hooks/use-api";
+import { meKey } from "@/lib/auth";
 import { PageHeader, btnPrimary } from "@/components/app/PageHeader";
 import { card } from "@/components/app/Q";
 import { seo } from "@/components/public/PublicShell";
@@ -13,9 +14,9 @@ export const Route = createFileRoute("/app/profil/premium")({
 });
 
 function Premium() {
-  const { user } = useAuth();
-  const buy = useApiMutation(api.account.buyPremium, { invalidate: [["wallet"], [...meKey]], success: "Bienvenue en Premium" });
-  const premium = user?.plan === "premium";
+  const stats = useQuery(q.advStats);
+  const buy = useApiMutation(api.account.buyPremium, { invalidate: [["wallet"], [...meKey], ["advertiser", "stats"]], success: "Bienvenue en Premium" });
+  const premium = stats.data?.isPremium ?? false;
   return (
     <div className="mx-auto max-w-2xl animate-fade-in-up">
       <PageHeader eyebrow="AdsKinz Premium" title={premium ? "Tu es Premium" : "Plus loin avec Premium"} subtitle="Des outils pour créer plus vite et diffuser mieux." backTo="/app/profil" />

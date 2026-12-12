@@ -1,8 +1,8 @@
 // Mock backend. Only src/lib/api/endpoints.ts imports this file.
 import { ApiError } from "./client";
 import type {
-  AuthTokens, Campaign, Channel, ChannelStats, Creative, Deposit, LedgerEntry, MiniApp, Mode,
-  Notification, Referrals, Stats, User, Wallet, Withdrawal,
+  AdvertiserStats, AuthTokens, Campaign, Channel, ChannelStats, Creative, Deposit, LedgerEntry, MiniApp,
+  Mode, Notification, PublisherStats, Referrals, User, Wallet, Withdrawal,
 } from "./types";
 
 type MockLedgerEntry = { id: string; kind: string; label: string; amount: number; createdAt: string };
@@ -23,7 +23,7 @@ const toWithdrawal = (w: MockWithdrawal): Withdrawal => ({
 });
 
 type DB = {
-  user: User | null;
+  user: MockUser | null;
   pendingEmail: string | null;
   deposited: number;
   earned: number;
@@ -125,11 +125,16 @@ function spend(d: DB, amount: number) {
   d.deposited -= fromDep;
   d.earned -= amount - fromDep;
 }
-function requireUser(d: DB): User {
+// Le statut Premium et le code de parrainage ne font plus partie du type
+// `User` public (ils viennent de AdvertiserStats.isPremium et de
+// /advertiser|publisher/referrals côté vrai backend) : on les garde ici,
+// à part, uniquement pour le fonctionnement interne des mocks.
+type MockUser = User & { plan: "free" | "premium"; referralCode: string };
+function requireUser(d: DB): MockUser {
   if (!d.user) throw new ApiError(401, "unauthorized", "Not authenticated");
   return d.user;
 }
-function newUser(partial: Partial<User>): User {
+function newUser(partial: Partial<MockUser>): MockUser {
   return {
     id: id(), displayName: "Djame", email: null, emailVerified: false, telegramUsername: null, avatarUrl: null,
     activeMode: "advertiser", plan: "free", referralCode: "KINZ" + id().slice(0, 4).toUpperCase(), hasPassword: false, ...partial,
@@ -379,19 +384,40 @@ export const mocks = {
     }),
 
   advertiserStats: () =>
-    delay((): Stats => {
+    delay((): AdvertiserStats => {
       const d = load();
+      const impressions = d.campaigns.reduce((s, c) => s + c.impressions, 0);
+      const clicks = d.campaigns.reduce((s, c) => s + c.clicks, 0);
       return {
-        impressions7d: d.campaigns.reduce((s, c) => s + c.impressions, 0),
-        clicks7d: d.campaigns.reduce((s, c) => s + c.clicks, 0),
-        spent7d: d.campaigns.reduce((s, c) => s + c.spent, 0),
-        earned7d: 0,
+        balance: d.deposited + d.earned,
+        activeBudget: d.campaigns.reduce((s, c) => s + Math.max(0, c.budget - c.spent), 0),
+        totalImpressions: impressions,
+        impressionsMonth: impressions,
+        clicks30: clicks,
+        ctr: impressions ? clicks / impressions : 0,
+        spend: d.campaigns.reduce((s, c) => s + c.spent, 0),
+        activeCampaigns: d.campaigns.filter((c) => c.status === "active").length,
+        pendingCampaigns: 0,
+        daily: [],
+        isPremium: requireUser(d).plan === "premium",
+        premiumExpiresAt: null,
+        premiumAutoRenew: false,
+        premiumMonthlyPrice: 9.99,
       };
     }),
   publisherStats: () =>
-    delay((): Stats => {
+    delay((): PublisherStats => {
       const d = load();
-      return { impressions7d: d.channels.reduce((s, c) => s + c.views, 0), clicks7d: 0, spent7d: 0, earned7d: d.channels.reduce((s, c) => s + c.earned, 0) };
+      return {
+        availableBalance: Math.max(0, d.earned - d.held),
+        heldBalance: d.held,
+        lifetimeEarnings: d.channels.reduce((s, c) => s + c.earned, 0),
+        impressions30: d.channels.reduce((s, c) => s + c.views, 0),
+        clicks30: 0,
+        activeChannels: d.channels.filter((c) => c.status === "active").length,
+        activeMiniApps: d.miniapps.filter((a) => a.status === "active").length,
+        daily: [],
+      };
     }),
   notifications: () => delay(() => load().notifications),
   markNotificationsRead: () =>
@@ -400,7 +426,10 @@ export const mocks = {
       return { ok: true };
     }),
   referrals: () =>
-    delay((): Referrals => ({ code: requireUser(load()).referralCode, count: 3, earned: 4.55, ratePercent: 5 })),
+    delay((): Referrals => {
+      const code = requireUser(load()).referralCode;
+      return { code, link: `${window.location.origin}/login?ref=${code}`, referredCount: 3, totalEarned: 4.55, commissionRate: 0.05 };
+    }),
   buyPremium: () =>
     delay(() => {
       const d = load();
