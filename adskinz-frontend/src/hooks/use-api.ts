@@ -8,14 +8,17 @@ export const q = {
   ledger: queryOptions({ queryKey: ["wallet", "ledger"], queryFn: api.wallet.ledger }),
   deposits: queryOptions({ queryKey: ["deposits"], queryFn: api.wallet.deposits }),
   withdrawals: queryOptions({ queryKey: ["withdrawals"], queryFn: api.wallet.withdrawals }),
-  campaigns: queryOptions({ queryKey: ["campaigns"], queryFn: api.campaigns.list }),
+  // select déballe {items,total} en simple tableau : tous les écrans qui consomment
+  // ces listes continuent de recevoir un tableau, comme avant, sans rien changer
+  // chez eux ; le total reste disponible via queryClient si jamais on en a besoin.
+  campaigns: queryOptions({ queryKey: ["campaigns"], queryFn: api.campaigns.list, select: (r) => r.items }),
   campaign: (id: string) => queryOptions({ queryKey: ["campaign", id], queryFn: () => api.campaigns.get(id) }),
   advStats: queryOptions({ queryKey: ["advertiser", "stats"], queryFn: api.campaigns.stats }),
   pubStats: queryOptions({ queryKey: ["publisher", "stats"], queryFn: api.channels.publisherStats }),
-  channels: queryOptions({ queryKey: ["channels"], queryFn: api.channels.list }),
+  channels: queryOptions({ queryKey: ["channels"], queryFn: api.channels.list, select: (r) => r.items }),
   channel: (id: string) => queryOptions({ queryKey: ["channel", id], queryFn: () => api.channels.get(id) }),
   channelStats: (id: string) => queryOptions({ queryKey: ["channel", id, "stats"], queryFn: () => api.channels.stats(id) }),
-  miniapps: queryOptions({ queryKey: ["miniapps"], queryFn: api.miniapps.list }),
+  miniapps: queryOptions({ queryKey: ["miniapps"], queryFn: api.miniapps.list, select: (r) => r.items }),
   miniapp: (id: string) => queryOptions({ queryKey: ["miniapp", id], queryFn: () => api.miniapps.get(id) }),
   notifications: queryOptions({ queryKey: ["notifications"], queryFn: api.account.notifications }),
   referrals: queryOptions({ queryKey: ["referrals"], queryFn: api.account.referrals }),

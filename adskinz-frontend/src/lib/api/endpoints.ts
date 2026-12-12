@@ -1,8 +1,9 @@
-import { API_BASE, apiFetch } from "./client";
+import { ApiError, API_BASE, apiFetch } from "./client";
 import { mocks } from "./mocks";
 import type {
-  AuthTokens, Campaign, Channel, ChannelStats, Creative, DepositAddress, DepositList, ExchangeQuote,
-  LedgerList, MiniApp, Mode, Notification, Referrals, Stats, User, Wallet, WithdrawalList,
+  AuthTokens, Campaign, CampaignList, Channel, ChannelList, ChannelStats, Creative, DepositAddress,
+  DepositList, ExchangeQuote, LedgerList, MiniApp, MiniAppList, Mode, Notification, Referrals, Stats,
+  User, Wallet, WithdrawalList,
 } from "./types";
 
 type Module = "auth" | "account" | "telegram" | "wallet" | "mobilemoney" | "exchange" | "campaigns" | "channels" | "miniapps" | "billing" | "referrals";
@@ -56,14 +57,14 @@ export const api = {
       m("wallet") ? mocks.withdraw(b) : apiFetch<WithdrawalList["items"][number]>("/publisher/withdrawals", { method: "POST", json: b }),
   },
   campaigns: {
-    list: () => (m("campaigns") ? mocks.campaigns() : apiFetch<Campaign[]>("/advertiser/campaigns")),
+    list: () => (m("campaigns") ? mocks.campaigns() : apiFetch<CampaignList>("/advertiser/campaigns")),
     get: (id: string) => (m("campaigns") ? mocks.campaign(id) : apiFetch<Campaign>(`/advertiser/campaigns/${id}`)),
     create: (b: Parameters<typeof mocks.createCampaign>[0]) =>
       m("campaigns") ? mocks.createCampaign(b) : apiFetch<Campaign>("/advertiser/campaigns", { method: "POST", json: b }),
     fund: (id: string, amount: number) =>
-      m("campaigns") ? mocks.fundCampaign(id, amount) : apiFetch<Campaign>(`/advertiser/campaigns/${id}/fund`, { method: "POST", json: { amount } }),
+      m("campaigns") ? mocks.fundCampaign(id, amount) : apiFetch<Campaign>(`/advertiser/campaigns/${id}`, { method: "PATCH", json: { addBudget: amount } }),
     setStatus: (id: string, status: Campaign["status"]) =>
-      m("campaigns") ? mocks.setCampaignStatus(id, status) : apiFetch<Campaign>(`/advertiser/campaigns/${id}/status`, { method: "POST", json: { status } }),
+      m("campaigns") ? mocks.setCampaignStatus(id, status) : apiFetch<Campaign>(`/advertiser/campaigns/${id}`, { method: "PATCH", json: { status } }),
     addCreative: (id: string, b: { text: string; buttonLabel: string; imageUrl: string | null }) =>
       m("campaigns") ? mocks.addCreative(id, b) : apiFetch<Creative>(`/advertiser/campaigns/${id}/creatives`, { method: "POST", json: b }),
     updateCreative: (id: string, kid: string, b: { active: boolean }) =>
@@ -71,12 +72,22 @@ export const api = {
     deleteCreative: (id: string, kid: string) =>
       m("campaigns") ? mocks.deleteCreative(id, kid) : apiFetch<unknown>(`/advertiser/campaigns/${id}/creatives/${kid}`, { method: "DELETE" }),
     generateText: (b: { prompt: string }) =>
-      m("campaigns") ? mocks.generateText(b) : apiFetch<{ text: string }>("/advertiser/creatives/generate", { method: "POST", json: b }),
+      m("campaigns")
+        ? mocks.generateText(b)
+        : apiFetch<{ copy: string }>("/advertiser/creatives/generate", { method: "POST", json: b }).then((r) => ({ text: r.copy })),
     stats: () => (m("campaigns") ? mocks.advertiserStats() : apiFetch<Stats>("/advertiser/stats")),
   },
   channels: {
-    list: () => (m("channels") ? mocks.channels() : apiFetch<Channel[]>("/publisher/channels")),
-    get: (id: string) => (m("channels") ? mocks.channel(id) : apiFetch<Channel>(`/publisher/channels/${id}`)),
+    list: () => (m("channels") ? mocks.channels() : apiFetch<ChannelList>("/publisher/channels")),
+    // Le backend n'expose pas encore GET /publisher/channels/{id} : on retrouve
+    // la chaîne dans la liste complète, le temps que cette route soit ajoutée.
+    get: async (id: string) => {
+      if (m("channels")) return mocks.channel(id);
+      const { items } = await apiFetch<ChannelList>("/publisher/channels");
+      const found = items.find((c) => c.id === id);
+      if (!found) throw new ApiError(404, "not_found", "Channel not found");
+      return found;
+    },
     stats: (id: string) => (m("channels") ? mocks.channelStats(id) : apiFetch<ChannelStats>(`/publisher/channels/${id}/stats`)),
     create: (b: { publicLink: string; title: string; language: string; category: string; adsPerDay: number }) =>
       m("channels") ? mocks.createChannel(b) : apiFetch<Channel>("/publisher/channels", { method: "POST", json: b }),
@@ -88,8 +99,15 @@ export const api = {
     publisherStats: () => (m("channels") ? mocks.publisherStats() : apiFetch<Stats>("/publisher/stats")),
   },
   miniapps: {
-    list: () => (m("miniapps") ? mocks.miniapps() : apiFetch<MiniApp[]>("/publisher/mini-apps")),
-    get: (id: string) => (m("miniapps") ? mocks.miniapp(id) : apiFetch<MiniApp>(`/publisher/mini-apps/${id}`)),
+    list: () => (m("miniapps") ? mocks.miniapps() : apiFetch<MiniAppList>("/publisher/mini-apps")),
+    // Même limitation que pour les chaînes : pas de GET .../mini-apps/{id} côté backend pour l'instant.
+    get: async (id: string) => {
+      if (m("miniapps")) return mocks.miniapp(id);
+      const { items } = await apiFetch<MiniAppList>("/publisher/mini-apps");
+      const found = items.find((a) => a.id === id);
+      if (!found) throw new ApiError(404, "not_found", "Mini App not found");
+      return found;
+    },
     create: (b: { name: string; url: string }) =>
       m("miniapps") ? mocks.createMiniapp(b) : apiFetch<MiniApp>("/publisher/mini-apps", { method: "POST", json: b }),
   },

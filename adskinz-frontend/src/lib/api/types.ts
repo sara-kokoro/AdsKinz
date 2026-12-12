@@ -126,6 +126,9 @@ export type Deposit = {
   confirmedAt: string | null;
 };
 export type DepositList = { items: Deposit[]; total: number; balance: number };
+export type CampaignList = { items: Campaign[]; total: number };
+export type ChannelList = { items: Channel[]; total: number };
+export type MiniAppList = { items: MiniApp[]; total: number };
 export type Withdrawal = {
   id: string;
   amount: number;

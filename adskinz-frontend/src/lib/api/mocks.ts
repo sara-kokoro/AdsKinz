@@ -251,7 +251,7 @@ export const mocks = {
       return toWithdrawal(w);
     }),
 
-  campaigns: () => delay(() => load().campaigns),
+  campaigns: () => delay(() => { const items = load().campaigns; return { items, total: items.length }; }),
   campaign: (cid: string) => delay(() => findCampaign(load(), cid)),
   createCampaign: (b: {
     name: string; format: Campaign["format"]; destinationUrl: string; languages: string[]; categories: string[];
@@ -319,7 +319,7 @@ export const mocks = {
       text: `<b>${b.prompt.slice(0, 40) || "Ton offre"}</b> 🚀\nRejoins des milliers d'utilisateurs Telegram. <i>Offre limitée.</i>`,
     })),
 
-  channels: () => delay(() => load().channels),
+  channels: () => delay(() => { const items = load().channels; return { items, total: items.length }; }),
   channel: (cid: string) => delay(() => findChannel(load(), cid)),
   channelStats: (cid: string) =>
     delay((): ChannelStats => {
@@ -364,7 +364,7 @@ export const mocks = {
       return c;
     }),
 
-  miniapps: () => delay(() => load().miniapps),
+  miniapps: () => delay(() => { const items = load().miniapps; return { items, total: items.length }; }),
   miniapp: (mid: string) =>
     delay(() => {
       const m = load().miniapps.find((x) => x.id === mid);
