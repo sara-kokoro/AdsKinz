@@ -74,15 +74,24 @@ export const api = {
   campaigns: {
     list: () => (m("campaigns") ? mocks.campaigns() : apiFetch<CampaignList>("/advertiser/campaigns")),
     get: (id: string) => (m("campaigns") ? mocks.campaign(id) : apiFetch<Campaign>(`/advertiser/campaigns/${id}`)),
-    create: (b: Parameters<typeof mocks.createCampaign>[0]) =>
-      m("campaigns") ? mocks.createCampaign(b) : apiFetch<Campaign>("/advertiser/campaigns", { method: "POST", json: b }),
+    // Forme exacte attendue par CampaignCreateRequest / CreativeInput côté backend :
+    // une langue et une catégorie uniques (jamais un tableau), et "copy" (pas "text").
+    create: (b: {
+      name: string;
+      format: CampaignFormat;
+      language: string;
+      category: string | null;
+      cpm?: number;
+      cpc?: number;
+      creatives: { copy: string; buttonLabel: string; destinationUrl: string; imageUrl: string | null; title?: string }[];
+    }) => (m("campaigns") ? mocks.createCampaign(b) : apiFetch<Campaign>("/advertiser/campaigns", { method: "POST", json: b })),
     fund: (id: string, amount: number) =>
       m("campaigns") ? mocks.fundCampaign(id, amount) : apiFetch<Campaign>(`/advertiser/campaigns/${id}`, { method: "PATCH", json: { addBudget: amount } }),
     setStatus: (id: string, status: Campaign["status"]) =>
       m("campaigns") ? mocks.setCampaignStatus(id, status) : apiFetch<Campaign>(`/advertiser/campaigns/${id}`, { method: "PATCH", json: { status } }),
-    addCreative: (id: string, b: { text: string; buttonLabel: string; imageUrl: string | null }) =>
+    addCreative: (id: string, b: { copy: string; buttonLabel: string; destinationUrl: string; imageUrl: string | null }) =>
       m("campaigns") ? mocks.addCreative(id, b) : apiFetch<Creative>(`/advertiser/campaigns/${id}/creatives`, { method: "POST", json: b }),
-    updateCreative: (id: string, kid: string, b: { active: boolean }) =>
+    updateCreative: (id: string, kid: string, b: { isActive: boolean }) =>
       m("campaigns") ? mocks.updateCreative(id, kid, b) : apiFetch<Creative>(`/advertiser/campaigns/${id}/creatives/${kid}`, { method: "PATCH", json: b }),
     deleteCreative: (id: string, kid: string) =>
       m("campaigns") ? mocks.deleteCreative(id, kid) : apiFetch<unknown>(`/advertiser/campaigns/${id}/creatives/${kid}`, { method: "DELETE" }),

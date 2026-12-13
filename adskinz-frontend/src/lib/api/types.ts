@@ -69,25 +69,34 @@ export type LedgerEntry = {
 export type LedgerList = { items: LedgerEntry[]; total: number };
 export type Creative = {
   id: string;
-  text: string;
+  copy: string;
+  title: string | null;
+  brandName: string | null;
+  destinationUrl: string;
   imageUrl: string | null;
   buttonLabel: string;
-  active: boolean;
-  impressions: number;
+  isActive: boolean;
+  aiGenerated: boolean;
+  served: number;
   clicks: number;
+  ctr: number;
 };
-export type CampaignFormat = "channel" | "interstitial";
-export type CampaignStatus = "active" | "paused" | "stopped";
+/** Le formulaire parle "channel"/"interstitial" ; le backend tolère les deux
+ * en entrée (FrontendFormat) mais peut aussi répondre native_post en sortie. */
+export type CampaignFormat = "channel" | "interstitial" | "native_post" | "pop_interstitial";
+export type CampaignStatus = "active" | "paused" | "paused_insufficient_balance" | "stopped" | "pending_review" | "rejected";
 export type Campaign = {
   id: string;
   name: string;
   format: CampaignFormat;
   status: CampaignStatus;
-  destinationUrl: string;
-  languages: string[];
-  categories: string[];
+  // Une seule langue, une seule catégorie (ou aucune = toutes) : jamais un tableau.
+  language: string;
+  category: string | null;
+  rejectionReason: string | null;
+  destinationUrl: string | null;
   cpm: number;
-  cpc: number;
+  cpc: number | null;
   budget: number;
   spent: number;
   impressions: number;

@@ -259,16 +259,22 @@ export const mocks = {
   campaigns: () => delay(() => { const items = load().campaigns; return { items, total: items.length }; }),
   campaign: (cid: string) => delay(() => findCampaign(load(), cid)),
   createCampaign: (b: {
-    name: string; format: Campaign["format"]; destinationUrl: string; languages: string[]; categories: string[];
-    cpm: number; cpc: number; creatives: { text: string; buttonLabel: string; imageUrl: string | null }[];
+    name: string; format: Campaign["format"]; language: string; category: string | null;
+    cpm?: number; cpc?: number;
+    creatives: { copy: string; buttonLabel: string; destinationUrl: string; imageUrl: string | null; title?: string }[];
   }) =>
     delay(() => {
       const d = load();
+      const first = b.creatives[0];
       const c: Campaign = {
-        id: id(), name: b.name, format: b.format, status: "active", destinationUrl: b.destinationUrl,
-        languages: b.languages, categories: b.categories, cpm: b.cpm, cpc: b.cpc, budget: 0, spent: 0,
-        impressions: 0, clicks: 0, createdAt: now(),
-        creatives: b.creatives.map((k) => ({ ...k, id: id(), active: true, impressions: 0, clicks: 0 })),
+        id: id(), name: b.name, format: b.format, status: "active",
+        language: b.language, category: b.category, rejectionReason: null,
+        destinationUrl: first?.destinationUrl ?? null, cpm: b.cpm ?? 2, cpc: b.cpc ?? 0.05,
+        budget: 0, spent: 0, impressions: 0, clicks: 0, createdAt: now(),
+        creatives: b.creatives.map((k) => ({
+          id: id(), copy: k.copy, title: k.title ?? null, brandName: null, destinationUrl: k.destinationUrl,
+          imageUrl: k.imageUrl, buttonLabel: k.buttonLabel, isActive: true, aiGenerated: false, served: 0, clicks: 0, ctr: 0,
+        })),
       };
       d.campaigns.unshift(c);
       return c;
@@ -276,7 +282,7 @@ export const mocks = {
   fundCampaign: (cid: string, amount: number) =>
     delay(() => {
       const d = load();
-      if (amount < 10) throw new ApiError(400, "amount_too_low", "Minimum is $10");
+      if (amount < 3) throw new ApiError(400, "amount_too_low", "Minimum is $3");
       const c = findCampaign(d, cid);
       spend(d, amount);
       c.budget += amount;
@@ -298,19 +304,19 @@ export const mocks = {
       c.status = status;
       return c;
     }),
-  addCreative: (cid: string, b: { text: string; buttonLabel: string; imageUrl: string | null }) =>
+  addCreative: (cid: string, b: { copy: string; buttonLabel: string; destinationUrl: string; imageUrl: string | null }) =>
     delay(() => {
       const c = findCampaign(load(), cid);
       if (c.creatives.length >= 6) throw new ApiError(400, "validation_error", "Max 6 creatives");
-      const k: Creative = { ...b, id: id(), active: true, impressions: 0, clicks: 0 };
+      const k: Creative = { id: id(), title: null, brandName: null, isActive: true, aiGenerated: false, served: 0, clicks: 0, ctr: 0, ...b };
       c.creatives.push(k);
       return k;
     }),
-  updateCreative: (cid: string, kid: string, b: { active: boolean }) =>
+  updateCreative: (cid: string, kid: string, b: { isActive: boolean }) =>
     delay(() => {
       const k = findCampaign(load(), cid).creatives.find((x) => x.id === kid);
       if (!k) throw new ApiError(404, "not_found", "Creative not found");
-      k.active = b.active;
+      k.isActive = b.isActive;
       return k;
     }),
   deleteCreative: (cid: string, kid: string) =>

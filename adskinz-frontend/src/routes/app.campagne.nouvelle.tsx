@@ -15,10 +15,10 @@ function New() {
   const [name, setName] = useState("");
   const [format, setFormat] = useState<CampaignFormat>("channel");
   const [url, setUrl] = useState("");
-  const [langs, setLangs] = useState<string[]>(["fr"]);
-  const [cats, setCats] = useState<string[]>([]);
+  const [lang, setLang] = useState<string>("all");
+  const [cat, setCat] = useState<string | null>(null);
   const [text, setText] = useState("");
-  const [btn, setBtn] = useState<string>(BUTTON_LABELS[0]);
+  const [btn, setBtn] = useState<string>(BUTTON_LABELS[0].value);
   const [budget, setBudget] = useState(String(LIMITS.minCampaignTopUp));
   const [err, setErr] = useState("");
   const gen = useApiMutation((p: string) => api.campaigns.generateText({ prompt: p }), { onSuccess: (r) => setText(r.text) });
@@ -29,15 +29,25 @@ function New() {
     invalidate: [["campaigns"], ["wallet"]], success: "Campagne créée",
     onSuccess: (c) => navigate({ to: "/app/campagne/$id", params: { id: c.id } }),
   });
-  const toggle = (arr: string[], v: string, set: (a: string[]) => void) => set(arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
   const submit = () => {
     const b = Number(budget);
     if (name.trim().length < 3) return setErr("Donne un nom d'au moins 3 caractères.");
     if (!/^https?:\/\/|^t\.me\//.test(url)) return setErr("Le lien doit commencer par https:// ou t.me/.");
-    if (!text.trim()) return setErr("Écris le texte de ta pub.");
+    if (text.trim().length < LIMITS.minAdTextLength) return setErr(`Le texte de la pub doit faire au moins ${LIMITS.minAdTextLength} caractères.`);
     if (!(b >= LIMITS.minCampaignTopUp)) return setErr(`Budget minimum : $${LIMITS.minCampaignTopUp}.`);
     setErr("");
-    create.mutate({ budget: b, body: { name, format, destinationUrl: url, languages: langs, categories: cats, cpm: format === "channel" ? 2 : 1.5, cpc: 0.05, creatives: [{ text, buttonLabel: btn, imageUrl: null }] } });
+    create.mutate({
+      budget: b,
+      body: {
+        name,
+        format,
+        language: lang,
+        category: cat,
+        cpm: format === "channel" ? 2 : 1.5,
+        cpc: 0.05,
+        creatives: [{ copy: text, buttonLabel: btn, destinationUrl: url, imageUrl: null }],
+      },
+    });
   };
   const chip = (on: boolean) => `pressable rounded-full border px-3 py-1.5 text-[13px] ${on ? "border-primary bg-primary/15 text-primary" : "border-border bg-surface text-muted-foreground"}`;
   return (
@@ -53,17 +63,21 @@ function New() {
         <label className="block text-[13px] font-semibold">Lien de destination<input className={`${inputCls} mt-1`} placeholder="https://…" value={url} onChange={(e) => setUrl(e.target.value)} /></label>
       </div>
       <div className={`${card} space-y-3`}>
-        <p className="text-[13px] font-semibold">Langues</p>
-        <div className="flex flex-wrap gap-2">{LANGUAGES.map((l) => <button key={l.code} className={chip(langs.includes(l.code))} onClick={() => toggle(langs, l.code, setLangs)}>{l.label}</button>)}</div>
-        <p className="text-[13px] font-semibold">Thèmes (vide = tous)</p>
-        <div className="flex flex-wrap gap-2">{CATEGORIES.map((c) => <button key={c.code} className={chip(cats.includes(c.code))} onClick={() => toggle(cats, c.code, setCats)}>{c.label}</button>)}</div>
+        <p className="text-[13px] font-semibold">Langue ciblée</p>
+        <div className="flex flex-wrap gap-2">{LANGUAGES.map((l) => <button key={l.code} className={chip(lang === l.code)} onClick={() => setLang(l.code)}>{l.label}</button>)}</div>
+        <p className="text-[13px] font-semibold">Thème (facultatif — aucun = toutes, meilleure portée)</p>
+        <div className="flex flex-wrap gap-2">
+          <button className={chip(cat === null)} onClick={() => setCat(null)}>Toutes</button>
+          {CATEGORIES.map((c) => <button key={c.code} className={chip(cat === c.code)} onClick={() => setCat(c.code)}>{c.label}</button>)}
+        </div>
       </div>
       <div className={`${card} space-y-3`}>
         <div className="flex items-center justify-between"><p className="text-[13px] font-semibold">Texte de la pub</p>
           <button disabled={gen.isPending || !name} onClick={() => gen.mutate(name)} className="pressable inline-flex items-center gap-1 text-[13px] font-semibold text-primary disabled:opacity-50"><Sparkles className="h-4 w-4" />{gen.isPending ? "…" : "Proposer un texte"}</button>
         </div>
-        <textarea className={`${inputCls} h-28 py-2`} maxLength={1000} value={text} onChange={(e) => setText(e.target.value)} />
-        <select className={inputCls} value={btn} onChange={(e) => setBtn(e.target.value)}>{BUTTON_LABELS.map((b) => <option key={b}>{b}</option>)}</select>
+        <textarea className={`${inputCls} h-28 py-2`} maxLength={900} value={text} onChange={(e) => setText(e.target.value)} />
+        <p className="text-right text-[11px] text-subtle">{text.trim().length} / {LIMITS.minAdTextLength} caractères minimum</p>
+        <select className={inputCls} value={btn} onChange={(e) => setBtn(e.target.value)}>{BUTTON_LABELS.map((b) => <option key={b.value} value={b.value}>{b.label}</option>)}</select>
       </div>
       <div className={`${card} space-y-2`}>
         <label className="block text-[13px] font-semibold">Budget (USD, pris sur ton solde)<input type="number" inputMode="decimal" className={`${inputCls} num mt-1`} value={budget} onChange={(e) => setBudget(e.target.value)} /></label>

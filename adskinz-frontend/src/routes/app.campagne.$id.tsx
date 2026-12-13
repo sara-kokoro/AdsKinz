@@ -29,11 +29,16 @@ function Body({ c }: { c: Campaign }) {
   const inv = [["campaign", c.id], ["campaigns"], ["wallet"]];
   const [amount, setAmount] = useState(String(LIMITS.minCampaignTopUp));
   const [text, setText] = useState("");
-  const [btn, setBtn] = useState<string>(BUTTON_LABELS[0]);
+  const [btn, setBtn] = useState<string>(BUTTON_LABELS[0].value);
   const fund = useApiMutation((a: number) => api.campaigns.fund(c.id, a), { invalidate: inv, success: "Budget ajouté" });
   const status = useApiMutation((s: Campaign["status"]) => api.campaigns.setStatus(c.id, s), { invalidate: inv, success: "Statut mis à jour" });
-  const add = useApiMutation(() => api.campaigns.addCreative(c.id, { text, buttonLabel: btn, imageUrl: null }), { invalidate: inv, success: "Annonce ajoutée", onSuccess: () => setText("") });
-  const upd = useApiMutation((v: { kid: string; active: boolean }) => api.campaigns.updateCreative(c.id, v.kid, { active: v.active }), { invalidate: inv });
+  // Même lien de destination que la campagne par défaut : le backend exige une
+  // destinationUrl propre à chaque créatif, pas seulement au niveau de la campagne.
+  const add = useApiMutation(
+    () => api.campaigns.addCreative(c.id, { copy: text, buttonLabel: btn, destinationUrl: c.destinationUrl ?? "", imageUrl: null }),
+    { invalidate: inv, success: "Annonce ajoutée", onSuccess: () => setText("") },
+  );
+  const upd = useApiMutation((v: { kid: string; isActive: boolean }) => api.campaigns.updateCreative(c.id, v.kid, { isActive: v.isActive }), { invalidate: inv });
   const del = useApiMutation((kid: string) => api.campaigns.deleteCreative(c.id, kid), { invalidate: inv, success: "Annonce supprimée" });
   const left = c.budget - c.spent;
   return (
@@ -60,12 +65,12 @@ function Body({ c }: { c: Campaign }) {
         <div className="space-y-2">
           {c.creatives.map((k) => (
             <div key={k.id} className={card}>
-              <div className="whitespace-pre-wrap text-[14px]" dangerouslySetInnerHTML={{ __html: sanitizeAdHtml(k.text) }} />
+              <div className="whitespace-pre-wrap text-[14px]" dangerouslySetInnerHTML={{ __html: sanitizeAdHtml(k.copy) }} />
               <p className="mt-2 inline-block rounded-lg bg-primary/15 px-3 py-1 text-[12px] font-semibold text-primary">{k.buttonLabel}</p>
               <div className="mt-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 text-[12px] text-subtle">
-                <span className="num">{fmtInt(k.impressions)} vues · {fmtInt(k.clicks)} clics</span>
+                <span className="num">{fmtInt(k.served)} vues · {fmtInt(k.clicks)} clics</span>
                 <div className="flex gap-2">
-                  <button className="pressable font-semibold text-primary" onClick={() => upd.mutate({ kid: k.id, active: !k.active })}>{k.active ? "Désactiver" : "Activer"}</button>
+                  <button className="pressable font-semibold text-primary" onClick={() => upd.mutate({ kid: k.id, isActive: !k.isActive })}>{k.isActive ? "Désactiver" : "Activer"}</button>
                   {c.creatives.length > 1 && <button aria-label="Supprimer" className="pressable text-danger" onClick={() => del.mutate(k.id)}><Trash2 className="h-4 w-4" /></button>}
                 </div>
               </div>
@@ -74,8 +79,8 @@ function Body({ c }: { c: Campaign }) {
           {c.creatives.length < LIMITS.maxCreatives && (
             <div className={`${card} space-y-2`}>
               <textarea className={`${inputCls} h-24 py-2`} placeholder="Texte d'une nouvelle annonce" value={text} onChange={(e) => setText(e.target.value)} />
-              <select className={inputCls} value={btn} onChange={(e) => setBtn(e.target.value)}>{BUTTON_LABELS.map((b) => <option key={b}>{b}</option>)}</select>
-              <button className={btnPrimary} disabled={!text.trim() || add.isPending} onClick={() => add.mutate(undefined)}>Ajouter l'annonce</button>
+              <select className={inputCls} value={btn} onChange={(e) => setBtn(e.target.value)}>{BUTTON_LABELS.map((b) => <option key={b.value} value={b.value}>{b.label}</option>)}</select>
+              <button className={btnPrimary} disabled={text.trim().length < LIMITS.minAdTextLength || add.isPending} onClick={() => add.mutate(undefined)}>Ajouter l'annonce</button>
             </div>
           )}
         </div>
