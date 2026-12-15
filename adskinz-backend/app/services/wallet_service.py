@@ -16,6 +16,7 @@ Security model — this is the part of the system that must never be weakened:
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import uuid
 from decimal import Decimal
@@ -115,13 +116,28 @@ def derive_address(network: str, index: int) -> str:
     raise ValidationError("Unsupported deposit network.")
 
 
-def memo_for_advertiser(advertiser: Advertiser) -> str:
-    """Deterministic, short, collision-free TON memo derived from the account.
+_MEMO_ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+_MEMO_LENGTH = 27
 
-    Using the HD index keeps it human-typable, which matters because the user
-    copies it by hand into their wallet.
+
+def memo_for_advertiser(advertiser: Advertiser) -> str:
+    """Deterministic, collision-free TON memo derived from the account.
+
+    A long mixed-case/digit string (e.g. "URZGHJIURruttHjSGJI68852HJJ"), with
+    no prefix or suffix: just a SHA-256 digest of the advertiser's id, encoded
+    in the same base62-style alphabet seen on-chain. It never reveals the
+    advertiser's internal id or HD index, and is stored once per advertiser
+    in ``WalletAddress.memo`` when first generated, so changing this function
+    never breaks a memo already shown to a user.
     """
-    return f"AK{advertiser.hd_wallet_index:06d}"
+    digest = hashlib.sha256(f"adskinz-ton-memo:{advertiser.id}".encode()).digest()
+    value = int.from_bytes(digest, "big")
+    base = len(_MEMO_ALPHABET)
+    out: list[str] = []
+    for _ in range(_MEMO_LENGTH):
+        value, rem = divmod(value, base)
+        out.append(_MEMO_ALPHABET[rem])
+    return "".join(out)
 
 
 def derivation_path(network: str, index: int) -> str | None:

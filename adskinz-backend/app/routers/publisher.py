@@ -58,6 +58,7 @@ from app.schemas.publisher import (
     WithdrawalCreateRequest,
     WithdrawalListResponse,
     WithdrawalResponse,
+    WITHDRAWAL_METHOD_LABEL,
     validate_preferred_slots,
 )
 from app.services import (
@@ -136,6 +137,7 @@ def _withdrawal_response(row: Withdrawal) -> WithdrawalResponse:
     return WithdrawalResponse(
         id=str(row.id),
         amount=row.amount_usd,
+        network=row.network,
         address=row.destination_address,
         memo=row.memo_comment,
         method=row.method_label,
@@ -890,6 +892,8 @@ async def create_withdrawal(
     withdrawal = Withdrawal(
         publisher_id=publisher.id,
         amount_usd=payload.amount,
+        network=payload.network,
+        method_label=WITHDRAWAL_METHOD_LABEL[payload.network],
         destination_address=payload.destination_address,
         memo_comment=payload.memo_comment or settings.DEFAULT_WITHDRAWAL_MEMO,
         requested_at=datetime.now(UTC),

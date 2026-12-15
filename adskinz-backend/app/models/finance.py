@@ -91,11 +91,12 @@ class Deposit(Base, UUIDPrimaryKeyMixin, TimestampMixin, UpdatedAtMixin):
 
 
 class Withdrawal(Base, UUIDPrimaryKeyMixin, UpdatedAtMixin):
-    """A publisher payout request, settled in USDT on TON."""
+    """A publisher payout request, settled in USDT on TON or BEP20."""
 
     __tablename__ = "withdrawals"
     __table_args__ = (
-        CheckConstraint("amount_usd >= 50.00", name="amount_min"),
+        # Pas de plancher figé ici : le vrai minimum vient de MIN_WITHDRAWAL
+        # (settings), validé côté API — pour pouvoir le changer sans migration.
         CheckConstraint(
             "status IN ('pending', 'approved', 'paid', 'rejected')", name="status_valid"
         ),

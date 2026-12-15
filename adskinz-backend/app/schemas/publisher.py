@@ -8,7 +8,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 
 from app.config import settings
 from app.core.enums import AD_LANGUAGES, MiniAppFormat, WEEKDAY_KEYS
@@ -312,8 +312,14 @@ class MiniAppKeyResponse(APIModel):
 # --------------------------------------------------------------------------- #
 # Withdrawals
 # --------------------------------------------------------------------------- #
+EVM_ADDRESS_RE = re.compile(r"^0x[a-fA-F0-9]{40}$")
+WITHDRAWAL_NETWORKS = ("ton", "bnb")
+WITHDRAWAL_METHOD_LABEL = {"ton": "USDT TON", "bnb": "USDT BEP20"}
+
+
 class WithdrawalCreateRequest(RequestModel):
     amount: Decimal
+    network: Literal["ton", "bnb"] = "ton"
     destination_address: str = Field(alias="address")
     memo_comment: str | None = Field(default=None, alias="memo", max_length=120)
 
@@ -324,18 +330,24 @@ class WithdrawalCreateRequest(RequestModel):
             raise ValueError(f"Minimum withdrawal is ${settings.MIN_WITHDRAWAL}.")
         return value.quantize(Decimal("0.01"))
 
-    @field_validator("destination_address")
-    @classmethod
-    def _address(cls, value: str) -> str:
-        value = (value or "").strip()
-        if not TON_ADDRESS_RE.match(value):
-            raise ValueError("Destination must be a valid TON address (USDT TON only).")
-        return value
+    @model_validator(mode="after")
+    def _address(self) -> "WithdrawalCreateRequest":
+        value = (self.destination_address or "").strip()
+        ok = TON_ADDRESS_RE.match(value) if self.network == "ton" else EVM_ADDRESS_RE.match(value)
+        if not ok:
+            raise ValueError(
+                "Destination must be a valid TON address."
+                if self.network == "ton"
+                else "Destination must be a valid BSC (0x…) address."
+            )
+        self.destination_address = value
+        return self
 
 
 class WithdrawalResponse(APIModel):
     id: str
     amount: Decimal
+    network: str
     address: str
     memo: str | None = None
     method: str = "USDT TON"

@@ -182,8 +182,9 @@ class Settings(BaseSettings):
     # Estimated gas limit for a BEP20 transfer. Used to compute the BNB top-up.
     BSC_TRANSFER_GAS_LIMIT: int = 100_000
     # Wallet 2 (payouts) — separate key, only used for withdrawal disbursement.
-    WALLET_2_PRIVATE_KEY: str = ""  # à définir dans les variables d'environnement
+    WALLET_2_PRIVATE_KEY: str = ""  # mnémonique TON (24 mots) — à définir dans les variables d'environnement
     WALLET_2_ADDRESS: str = "UQBXWGv8ni_K5RdVt8pkBjdxAuq4hHSMWVocLs-JDYSbpuv6"
+    WALLET_2_BEP20_PRIVATE_KEY: str = ""  # clé privée EVM (hex) séparée, pour les retraits BEP20 — à définir
     ENABLE_AUTO_PAYOUT: bool = False  # passe à True une fois les clés de wallet renseignées
     # Whether automatic BEP20 sweeps are enabled. Disable to keep deposits
     # watch-only even when ACCOUNT_XPRV is configured.

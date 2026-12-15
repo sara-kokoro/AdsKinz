@@ -415,6 +415,7 @@ async def approve_withdrawal(
     from app.services import payout_service
 
     tx_hash, error = await payout_service.send_payout(
+        network=withdrawal.network,
         address=withdrawal.destination_address,
         amount=Decimal(withdrawal.amount_usd),
         memo=withdrawal.effective_memo,
