@@ -6,7 +6,8 @@ import { q, useApiMutation } from "@/hooks/use-api";
 import { PageHeader, Section, StatCard, btnGhost, btnPrimary } from "@/components/app/PageHeader";
 import { Q, card } from "@/components/app/Q";
 import { StatusBadge } from "@/components/app/StatusBadge";
-import { fmtInt, fmtUsd } from "@/lib/format";
+import { ChannelLogo } from "@/components/app/ChannelLogo";
+import { fmtDate, fmtInt, fmtUsd } from "@/lib/format";
 import { LIMITS, POSTING_BOT, categoryLabel, languageLabel } from "@/lib/constants";
 import { seo } from "@/components/public/PublicShell";
 import type { Channel } from "@/lib/api/types";
@@ -32,6 +33,7 @@ function Body({ c }: { c: Channel }) {
   const timeline = ["Soumise", "Validée", "Démarrée", "Confiance", "Active"];
   const stage = c.status === "pending_moderation" || c.status === "rejected" ? 0 : c.status === "approved_not_started" ? 1 : c.status === "building_trust" ? 3 : c.status === "active" ? 4 : 2;
   return <>
+    <div className={`${card} mb-5 flex items-center gap-4`}><ChannelLogo src={c.logoUrl} name={c.title} className="h-16 w-16" textClass="text-[24px]" /><div className="min-w-0"><p className="truncate text-[16px] font-semibold">{c.title}</p><p className="num mt-1 text-[12px] text-subtle">{fmtInt(c.subscribers)} abonnés</p></div></div>
     {c.status === "suspended" && <div className="mb-4 rounded-3xl border border-danger/30 bg-danger/10 p-4 text-[13px]">{c.suspendReason === "bot_not_admin" ? `@${POSTING_BOT} n'est plus administrateur. Remets-le admin pour relancer les annonces.` : `Ta chaîne est passée sous ${LIMITS.minChannelSubscribers} abonnés.`}</div>}
     <div className={`${card} mb-5 overflow-x-auto`}><div className="flex min-w-[580px] items-center">{timeline.map((label, i) => <div key={label} className="flex flex-1 items-center last:flex-none"><div className="flex flex-col items-center gap-2"><span className={`flex h-8 w-8 items-center justify-center rounded-full border text-[11px] font-bold ${i <= stage ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background text-subtle"}`}>{i < stage ? <Check className="h-4 w-4" /> : i + 1}</span><span className={`whitespace-nowrap text-[10px] ${i <= stage ? "text-foreground" : "text-subtle"}`}>{label}</span></div>{i < timeline.length - 1 && <div className={`mx-2 mb-6 h-0.5 flex-1 ${i < stage ? "bg-primary" : "bg-border"}`} />}</div>)}</div>{c.status === "building_trust" && c.trustEndsAt && <p className="mt-4 text-center text-[12px] text-magenta">Période de confiance jusqu'au {fmtDate(c.trustEndsAt)} · 1 annonce / jour</p>}</div>
     {c.status === "pending_moderation" && <p className={`${card} mb-5 text-[13px] text-muted-foreground`}>Notre équipe vérifie ta chaîne. Tu recevras une notification sous 24 h.</p>}
