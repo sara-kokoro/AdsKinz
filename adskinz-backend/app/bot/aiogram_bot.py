@@ -110,12 +110,21 @@ def get_dispatcher() -> Dispatcher:
 
 
 async def _poll() -> None:
-    try:
-        await get_dispatcher().start_polling(get_bot())
-    except asyncio.CancelledError:
-        raise
-    except Exception:  # noqa: BLE001 - Telegram must not take down the API process
-        logger.exception("bot.polling_failed")
+    """Long polling avec reprise : si Telegram coupe ou qu'une autre instance
+    utilise le même token (erreur « Conflict »), on réessaie au lieu de rester muet."""
+    delay = 5
+    while True:
+        try:
+            me = await get_bot().get_me()
+            logger.info("bot.connected username=@%s id=%s", me.username, me.id)
+            await get_dispatcher().start_polling(get_bot(), handle_signals=False)
+            logger.warning("bot.polling_stopped_unexpectedly")
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001 - Telegram must not take down the API process
+            logger.exception("bot.polling_failed retry_in=%ss", delay)
+        await asyncio.sleep(delay)
+        delay = min(delay * 2, 60)
 
 
 async def start_bot() -> None:

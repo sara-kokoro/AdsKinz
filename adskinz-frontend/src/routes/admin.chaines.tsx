@@ -12,6 +12,7 @@ export const Route = createFileRoute("/admin/chaines")({ component: Channels });
 
 function Channels() {
   const [search, setSearch] = useState("");
+  const [confirmId, setConfirmId] = useState<string | null>(null);
   const q = useQuery({ queryKey: ["admin", "channels", search], queryFn: () => api.admin.channels({ search }) });
   const act = useApiMutation((v: { id: string; action: "start" | "suspend" | "resume" }) => api.admin.channelAction(v.id, v.action), { invalidate: [["admin"]], success: "Chaîne mise à jour" });
   return (
@@ -40,6 +41,9 @@ function Channels() {
                     {c.status === "approved_not_started" && <button disabled={act.isPending} onClick={() => act.mutate({ id: c.id, action: "start" })} className={`${btnPrimary} flex-1`}>Démarrer</button>}
                     {c.status === "active" && <button disabled={act.isPending} onClick={() => act.mutate({ id: c.id, action: "suspend" })} className={`${btnGhost} flex-1`}>Suspendre</button>}
                     {c.status === "suspended" && <button disabled={act.isPending} onClick={() => act.mutate({ id: c.id, action: "resume" })} className={`${btnPrimary} flex-1`}>Reprendre</button>}
+                    {c.status !== "archived" && (confirmId === c.id
+                      ? <button disabled={act.isPending} onClick={() => { act.mutate({ id: c.id, action: "archive" }); setConfirmId(null); }} className="pressable inline-flex min-h-11 flex-1 items-center justify-center rounded-xl bg-danger px-4 text-[14px] font-semibold text-white">Confirmer la suppression</button>
+                      : <button onClick={() => setConfirmId(c.id)} className={`${btnGhost} text-danger`}>Supprimer</button>)}
                   </div>
                 </div>
               ))}

@@ -66,6 +66,8 @@ class UserAccount(Base, UUIDPrimaryKeyMixin, TimestampMixin, UpdatedAtMixin):
 
     telegram_id: Mapped[int | None] = mapped_column(BigInteger, unique=True)
     telegram_username: Mapped[str | None] = mapped_column(String(64))
+    # Photo de profil Telegram (URL https publique), renvoyée par le widget de connexion.
+    photo_url: Mapped[str | None] = mapped_column(String(1024))
 
     display_name: Mapped[str | None] = mapped_column(String(120))
     country: Mapped[str | None] = mapped_column(String(64))

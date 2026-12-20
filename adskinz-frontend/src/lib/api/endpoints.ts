@@ -11,14 +11,17 @@ import type {
 
 // GET/PATCH /auth/me répond en snake_case (comme tout endpoint auth/billing) :
 // cette fonction est le seul endroit qui connaît cette forme brute.
+// Le backend stocke déjà le « @ » devant le pseudo : on l'enlève, l'affichage le remet.
+const cleanHandle = (h: string | null) => (h ? h.replace(/^@+/, "") : null);
+
 function toUser(r: RawUserProfile): User {
   return {
     id: r.id,
-    displayName: r.display_name ?? r.telegram_username ?? r.email ?? "Toi",
+    displayName: r.display_name ?? cleanHandle(r.telegram_username) ?? r.email ?? "Toi",
     email: r.email,
     emailVerified: r.email_verified,
-    telegramUsername: r.telegram_username,
-    avatarUrl: null, // /auth/me ne fournit pas de photo de profil pour l'instant
+    telegramUsername: cleanHandle(r.telegram_username),
+    avatarUrl: r.photo_url,
     activeMode: r.active_mode ?? r.role,
     hasPassword: r.has_password,
   };
@@ -88,6 +91,12 @@ export const api = {
     me: () => apiFetch<RawUserProfile>("/auth/me").then(toUser),
     updateMe: (b: { display_name?: string; active_mode?: Mode }) =>
       apiFetch<RawUserProfile>("/auth/me", { method: "PATCH", json: b }).then(toUser),
+    linkEmail: (b: { email: string; password: string; password_confirm: string }) =>
+      apiFetch<{ email: string }>("/auth/link/email", { method: "POST", json: b }),
+    linkEmailVerify: (b: { code: string }) =>
+      apiFetch<RawUserProfile>("/auth/link/email/verify", { method: "POST", json: b }).then(toUser),
+    linkTelegram: (b: Record<string, string | number>) =>
+      apiFetch<RawUserProfile>("/auth/link/telegram", { method: "POST", json: b }).then(toUser),
     changePassword: (b: { current_password?: string; new_password: string }) =>
       apiFetch<unknown>("/auth/password", { method: "POST", json: b }),
     // Rien à faire côté serveur : la déconnexion efface simplement la session locale.
@@ -151,6 +160,8 @@ export const api = {
         method: "POST",
         json: { publicLink: b.publicLink, name: b.title ?? "", language: b.language, category: b.category, maxAdsPerDay: b.adsPerDay },
       }).then(toChannel),
+    // « Supprimer » : la chaîne est archivée (les gains et l'historique restent en base).
+    archive: (id: string) => apiFetch<RawChannel>(`/publisher/channels/${id}/archive`, { method: "POST" }).then(toChannel),
     start: (id: string) => apiFetch<RawChannel>(`/publisher/channels/${id}/start`, { method: "POST" }).then(toChannel),
     setPaused: (id: string, paused: boolean) =>
       apiFetch<RawChannel>(`/publisher/channels/${id}/${paused ? "suspend" : "resume"}`, { method: "POST" }).then(toChannel),
@@ -196,7 +207,7 @@ export const api = {
     markPaid: (id: string, txHash: string) =>
       apiFetch<ModerationResult>(`/admin/queue/withdrawals/${id}/mark-paid`, { ...A, method: "POST", json: { txHash } }),
     channels: (p: { search?: string; page?: number } = {}) => apiFetch<AdminList<AdminChannel>>(`/admin/channels${qs(p)}`, A),
-    channelAction: (id: string, action: "start" | "suspend" | "resume") =>
+    channelAction: (id: string, action: "start" | "suspend" | "resume" | "archive") =>
       apiFetch<unknown>(`/admin/channels/${id}/${action}`, { ...A, method: "POST", json: {} }),
     users: (p: { role: "advertiser" | "publisher"; search?: string; page?: number }) =>
       apiFetch<AdminList<AdminUser>>(`/admin/users${qs(p)}`, A),

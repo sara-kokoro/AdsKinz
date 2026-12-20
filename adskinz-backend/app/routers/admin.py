@@ -6,7 +6,7 @@
     POST /admin/queue/mini-apps/{id}/approve|reject
     POST /admin/queue/withdrawals/{id}/approve|reject
     GET  /admin/channels?search=&page=            — full channel catalog, any status
-    POST /admin/channels/{id}/suspend|resume
+    POST /admin/channels/{id}/suspend|resume|archive
     GET  /admin/users?role=&search=&page=          — full advertiser/publisher catalog
     GET  /admin/users/{role}/{id}                  — one account, publishers include channels
     GET  /admin/finances?period=today|week|month|year|custom&date=YYYY-MM-DD
@@ -430,6 +430,35 @@ async def admin_channel_detail(
         botAdminVerified=channel.bot_admin_verified,
         startedAt=channel.started_at,
     )
+
+
+@router.post(
+    "/channels/{channel_id}/archive",
+    response_model=AdminChannelItem,
+    summary="Retire a channel for good (stops delivery, keeps history and payouts)",
+)
+async def admin_archive_channel(
+    channel_id: uuid.UUID, admin: CurrentAdminDep, session: SessionDep, ip_hash: ClientIPHashDep
+) -> AdminChannelItem:
+    channel = await session.get(Channel, channel_id, options=[selectinload(Channel.publisher)])
+    if channel is None:
+        raise NotFoundError("Channel not found.")
+    if channel.status != ChannelStatus.ARCHIVED.value:
+        channel.status = ChannelStatus.ARCHIVED.value
+        channel.archived_at = datetime.now(UTC)
+        moderation_service.log_action(
+            session,
+            admin_id=admin.id,
+            action=AuditAction.CHANNEL_ARCHIVED.value,
+            target_type="channel",
+            target_id=channel.id,
+            target_label=channel.name,
+            details={},
+            ip_hash=ip_hash,
+        )
+        await session.commit()
+        await session.refresh(channel)
+    return _channel_catalog_item(channel)
 
 
 @router.post(

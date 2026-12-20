@@ -39,6 +39,7 @@ from app.core.errors import (
     WithdrawalCooldownError,
 )
 from app.core.security import generate_kinz_key
+from app.models.accounts import Publisher
 from app.models.finance import Withdrawal
 from app.models.placements import Channel, MiniApp, PlacementDailyStat
 from app.models.tracking import Click, ScheduledPost
@@ -198,7 +199,8 @@ async def lookup_channel(
     existing = (
         await session.execute(
             select(Channel).where(
-                or_(Channel.telegram_chat_id == chat_id, func.lower(Channel.public_link) == link.lower())
+                or_(Channel.telegram_chat_id == chat_id, func.lower(Channel.public_link) == link.lower()),
+                Channel.status != ChannelStatus.ARCHIVED.value,
             )
         )
     ).scalars().first()
@@ -257,9 +259,12 @@ async def create_channel(
     """
     duplicate = (
         await session.execute(
-            select(Channel.id).where(func.lower(Channel.public_link) == payload.public_link.lower())
+            select(Channel.id).where(
+                func.lower(Channel.public_link) == payload.public_link.lower(),
+                Channel.status != ChannelStatus.ARCHIVED.value,
+            )
         )
-    ).scalar_one_or_none()
+    ).scalars().first()
     if duplicate is not None:
         raise ConflictError("This channel has already been submitted.")
 
@@ -283,8 +288,11 @@ async def create_channel(
             # Même canal sous un autre lien (ancien @username, lien d'invitation…) :
             # l'identifiant Telegram est la seule vraie clé d'unicité.
             same_chat = (
-                await session.execute(select(Channel.id).where(Channel.telegram_chat_id == chat_id))
-            ).scalar_one_or_none()
+                await session.execute(select(Channel.id).where(
+                        Channel.telegram_chat_id == chat_id,
+                        Channel.status != ChannelStatus.ARCHIVED.value,
+                    ))
+            ).scalars().first()
             if same_chat is not None:
                 raise ConflictError("This channel has already been submitted.")
             telegram_chat_id = chat_id

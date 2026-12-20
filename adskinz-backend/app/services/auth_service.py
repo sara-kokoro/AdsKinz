@@ -83,6 +83,7 @@ async def user_profile(session: AsyncSession, account: UserAccount) -> UserProfi
         has_password=account.has_password,
         telegram_linked=account.telegram_linked,
         telegram_username=account.telegram_username,
+        photo_url=account.photo_url,
         role=mode,
         active_mode=mode,
         display_name=account.display_name,
@@ -148,6 +149,13 @@ async def _set_verification_code(session: AsyncSession, account: UserAccount) ->
     account.email_verification_code = code
     account.email_verification_expires_at = datetime.now(UTC) + timedelta(hours=3)
     return code
+
+
+def _clean_photo_url(url: object) -> str | None:
+    """Seules les URL https de taille raisonnable sont gardées (jamais de javascript:, data:…)."""
+    if isinstance(url, str) and url.startswith("https://") and len(url) <= 1024:
+        return url
+    return None
 
 
 def _normalise_telegram_username(username: str | None) -> str | None:
@@ -398,6 +406,7 @@ async def login_with_telegram(
         account = UserAccount(
             telegram_id=telegram_id,
             telegram_username=username,
+            photo_url=_clean_photo_url(payload.get("photo_url")),
             display_name=_telegram_display_name(payload),
             active_mode=role.value,
             last_login_ip_hash=ip_hash,
@@ -421,6 +430,9 @@ async def login_with_telegram(
         if username and account.telegram_username != username:
             account.telegram_username = username
             await account_service.sync_identity(session, account)
+        photo = _clean_photo_url(payload.get("photo_url"))
+        if photo and account.photo_url != photo:
+            account.photo_url = photo
 
     tokens = await _start_session(session, account, ip_hash)
     logger.info("account.telegram_login id=%s new=%s", account.id, is_new)
@@ -454,6 +466,7 @@ async def link_telegram(
 
     account.telegram_id = telegram_id
     account.telegram_username = _normalise_telegram_username(payload.get("username"))
+    account.photo_url = _clean_photo_url(payload.get("photo_url")) or account.photo_url
     if not account.display_name:
         account.display_name = _telegram_display_name(payload)
     await account_service.sync_identity(session, account)

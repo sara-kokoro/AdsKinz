@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 import { Link } from "@tanstack/react-router";
 import { ChevronLeft, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
@@ -40,7 +41,7 @@ export function Section({ title, action, children, subtitle }: { title: string; 
 export function ErrorCard({ onRetry, message }: { onRetry: () => void; message?: string }) {
   return (
     <div className="rounded-3xl border border-danger/30 bg-danger/10 p-4 text-[13px]">
-      <p>{message ?? "Impossible de charger cette section."}</p>
+      <p>{message ?? t("common.loadError")}</p>
       <button onClick={onRetry} className="pressable mt-2 font-semibold text-primary">Réessayer</button>
     </div>
   );

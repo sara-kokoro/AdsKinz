@@ -109,6 +109,7 @@ class UserProfile(APIModel):
     has_password: bool = False
     telegram_linked: bool = False
     telegram_username: str | None = None
+    photo_url: str | None = None
     role: Role
     active_mode: Role | None = None
     display_name: str | None = None

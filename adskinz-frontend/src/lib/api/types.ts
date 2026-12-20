@@ -9,6 +9,7 @@ export type RawUserProfile = {
   has_password: boolean;
   telegram_linked: boolean;
   telegram_username: string | null;
+  photo_url: string | null;
   role: Mode;
   active_mode: Mode | null;
   display_name: string | null;
