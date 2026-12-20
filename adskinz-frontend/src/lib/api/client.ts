@@ -1,4 +1,4 @@
-import { clearSession, getSession, onSessionExpired, setSession } from "./session";
+import { clearSession, getSession, onSessionExpired, setSession, type Scope } from "./session";
 
 export type FieldError = { field: string; message: string };
 
@@ -16,10 +16,10 @@ export class ApiError extends Error {
 
 export const API_BASE: string = (import.meta.env["VITE_API_BASE_URL"] as string | undefined) ?? "";
 
-let refreshing: Promise<boolean> | null = null;
+const refreshing: Record<Scope, Promise<boolean> | null> = { user: null, admin: null };
 
-async function refreshSession(): Promise<boolean> {
-  const s = getSession();
+async function refreshSession(scope: Scope): Promise<boolean> {
+  const s = getSession(scope);
   if (!s?.refreshToken) return false;
   try {
     const r = await fetch(`${API_BASE}/auth/refresh`, {
@@ -28,7 +28,7 @@ async function refreshSession(): Promise<boolean> {
       body: JSON.stringify({ refresh_token: s.refreshToken }),
     });
     if (!r.ok) {
-      clearSession();
+      clearSession(scope);
       return false;
     }
     const d = (await r.json()) as { access_token: string; refresh_token: string; expires_in: number };
@@ -36,21 +36,22 @@ async function refreshSession(): Promise<boolean> {
       accessToken: d.access_token,
       refreshToken: d.refresh_token,
       expiresAt: Date.now() + d.expires_in * 1000,
-    });
+    }, scope);
     return true;
   } catch {
     return false;
   }
 }
 
-type Init = RequestInit & { json?: unknown; auth?: boolean; timeoutMs?: number | null };
+type Init = RequestInit & { json?: unknown; auth?: boolean; admin?: boolean; timeoutMs?: number | null };
 
 export async function apiFetch<T>(path: string, init: Init = {}): Promise<T> {
-  const { json, auth, timeoutMs = 20000, ...rest } = init;
+  const { json, auth, admin, timeoutMs = 20000, ...rest } = init;
+  const scope: Scope = admin ? "admin" : "user";
   const doFetch = async () => {
     const ctrl = new AbortController();
     const timer = timeoutMs ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
-    const s = getSession();
+    const s = getSession(scope);
     try {
       return await fetch(`${API_BASE}${path}`, {
         ...rest,
@@ -72,11 +73,11 @@ export async function apiFetch<T>(path: string, init: Init = {}): Promise<T> {
 
   let res = await doFetch();
   if (res.status === 401 && auth !== false) {
-    refreshing ??= refreshSession().finally(() => {
-      refreshing = null;
+    refreshing[scope] ??= refreshSession(scope).finally(() => {
+      refreshing[scope] = null;
     });
-    if (await refreshing) res = await doFetch();
-    else onSessionExpired();
+    if (await refreshing[scope]) res = await doFetch();
+    else onSessionExpired(scope);
   }
   if (res.status === 204) return undefined as T;
   const body = (await res.json().catch(() => null)) as

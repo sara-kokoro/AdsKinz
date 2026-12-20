@@ -191,7 +191,6 @@ export type DepositAddress = {
   confirmations_required: number;
   warning: string;
 };
-export type ExchangeQuote = { rate: number; feePercent: number; usd: number; fcfa: number };
 export type Notification = { id: string; title: string; body: string; read: boolean; createdAt: string };
 export type AdvertiserStats = {
   balance: number;

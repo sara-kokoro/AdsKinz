@@ -274,7 +274,6 @@
     "advertiserDesc": "I run ads in channels and Mini Apps.",
     "publisherTitle": "Publisher",
     "publisherDesc": "I monetize my channel or Mini App.",
-    "mockHint": "Demo mode: use any email, verification code 123456.",
     "pwMismatch": "Passwords do not match.",
     "pwShort": "At least 8 characters.",
     "emailInvalid": "Invalid email."

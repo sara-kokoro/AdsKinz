@@ -4,25 +4,19 @@ import { useState } from "react";
 import { Copy } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { toast } from "sonner";
-import { api } from "@/lib/api/endpoints";
-import { q, useApiMutation } from "@/hooks/use-api";
-import { PageHeader, btnGhost, btnPrimary, inputCls } from "@/components/app/PageHeader";
+import { q } from "@/hooks/use-api";
+import { PageHeader, inputCls } from "@/components/app/PageHeader";
 import { Q, card } from "@/components/app/Q";
 import { CRYPTO_NETWORKS } from "@/lib/constants";
-import { fmtFcfa } from "@/lib/format";
 
 export const Route = createFileRoute("/app/wallet/recharger")({ component: TopUp });
 
 function TopUp() {
-  const [tab, setTab] = useState<"crypto" | "mm">("crypto");
   return (
     <div className="mx-auto max-w-xl space-y-4">
       <PageHeader title="Recharger" backTo="/app/wallet" />
-      <div className="grid grid-cols-2 gap-2">
-        <button onClick={() => setTab("crypto")} className={tab === "crypto" ? btnPrimary : btnGhost}>Crypto</button>
-        <button onClick={() => setTab("mm")} className={tab === "mm" ? btnPrimary : btnGhost}>Mobile Money</button>
-      </div>
-      {tab === "crypto" ? <Crypto /> : <MobileMoney />}
+      <Crypto />
+      <p className="text-center text-[12px] text-subtle">Le Mobile Money arrive bientôt.</p>
     </div>
   );
 }
@@ -46,26 +40,6 @@ function Crypto() {
           {a.warning && <p className="text-[12px] text-danger">{a.warning}</p>}
         </div>
       )}</Q>
-    </div>
-  );
-}
-
-function MobileMoney() {
-  const [fcfa, setFcfa] = useState("6000");
-  const [country, setCountry] = useState("CI");
-  const [phone, setPhone] = useState("");
-  const dep = useApiMutation(api.wallet.mobileMoneyDeposit, { invalidate: [["wallet"], ["deposits"]], success: "Confirme le paiement sur ton téléphone" });
-  const n = Number(fcfa);
-  return (
-    <div className={`${card} space-y-3`}>
-      <label className="block text-[13px] font-semibold">Montant (F CFA)<input type="number" className={`${inputCls} num mt-1`} value={fcfa} onChange={(e) => setFcfa(e.target.value)} /></label>
-      <p className="num text-[12px] text-subtle">≈ {(n / 600).toFixed(2)} $ · {fmtFcfa(n)}</p>
-      <select aria-label="Pays" className={inputCls} value={country} onChange={(e) => setCountry(e.target.value)}>
-        {[["CI", "Côte d'Ivoire"], ["SN", "Sénégal"], ["CM", "Cameroun"], ["BF", "Burkina Faso"], ["ML", "Mali"], ["BJ", "Bénin"], ["TG", "Togo"]].map(([c, l]) => <option key={c} value={c}>{l}</option>)}
-      </select>
-      <input className={inputCls} inputMode="tel" placeholder="Numéro Mobile Money" value={phone} onChange={(e) => setPhone(e.target.value)} />
-      <button className={`${btnPrimary} w-full`} disabled={n < 3000 || phone.replace(/\D/g, "").length < 8 || dep.isPending} onClick={() => dep.mutate({ amount_fcfa: n, country, phone })}>Payer</button>
-      <p className="text-[12px] text-subtle">Minimum 3 000 F CFA.</p>
     </div>
   );
 }

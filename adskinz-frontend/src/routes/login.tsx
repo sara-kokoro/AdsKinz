@@ -6,7 +6,7 @@ import { PublicShell, seo } from "@/components/public/PublicShell";
 import { TelegramLogin } from "@/components/public/TelegramLogin";
 import { useTelegramAuth } from "@/components/public/useTelegramAuth";
 import { btnPrimary, inputCls } from "@/components/app/PageHeader";
-import { api, anyMocks } from "@/lib/api/endpoints";
+import { api } from "@/lib/api/endpoints";
 import type { Mode } from "@/lib/api/types";
 import { useAuth } from "@/lib/auth";
 import { errorMessage } from "@/lib/errors";
@@ -96,7 +96,6 @@ function Login() {
           {err && <p className="text-[13px] text-danger">{err}</p>}
           <button disabled={busy} className={`${btnPrimary} w-full`}>{t(tab === "login" ? "auth.submitLogin" : "auth.submitRegister")}</button>
         </form>
-        {anyMocks() && <p className="mt-4 text-center text-[12px] text-subtle">{t("auth.mockHint")}</p>}
         <p className="mt-6 text-center text-[12px] text-subtle"><Link to="/legal/terms" className="underline">{t("landing.terms")}</Link> · <Link to="/legal/privacy" className="underline">{t("landing.privacy")}</Link></p>
       </div>
     </PublicShell>

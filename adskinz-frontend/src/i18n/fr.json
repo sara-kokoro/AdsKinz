@@ -274,7 +274,6 @@
     "advertiserDesc": "Je diffuse des pubs dans les chaînes et Mini Apps.",
     "publisherTitle": "Éditeur",
     "publisherDesc": "Je monétise ma chaîne ou ma Mini App.",
-    "mockHint": "Mode démo : utilise n'importe quel email, code de vérification 123456.",
     "pwMismatch": "Les mots de passe ne correspondent pas.",
     "pwShort": "8 caractères minimum.",
     "emailInvalid": "Email invalide."

@@ -596,14 +596,24 @@ async def queue_mini_apps(
     "/queue/withdrawals", response_model=QueueResponse, summary="Withdrawal queue"
 )
 async def queue_withdrawals(
-    admin: CurrentAdminDep, session: SessionDep, page: PaginationDep
+    admin: CurrentAdminDep,
+    session: SessionDep,
+    page: PaginationDep,
+    status_filter: str = Query("pending", alias="status", pattern="^(pending|approved)$"),
 ) -> QueueResponse:
+    """``status=pending`` (défaut) : retraits à valider. ``status=approved`` :
+    retraits validés mais pas encore payés (envoi manuel + hash à saisir)."""
+    wanted = (
+        WithdrawalStatus.APPROVED.value
+        if status_filter == "approved"
+        else WithdrawalStatus.PENDING.value
+    )
     rows = (
         (
             await session.execute(
                 select(Withdrawal)
                 .options(selectinload(Withdrawal.publisher))
-                .where(Withdrawal.status == WithdrawalStatus.PENDING.value)
+                .where(Withdrawal.status == wanted)
                 .order_by(Withdrawal.requested_at.asc())
                 .offset(page.offset)
                 .limit(page.limit)
