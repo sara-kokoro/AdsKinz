@@ -260,7 +260,7 @@ class Settings(BaseSettings):
     # from our own domain instead of Resend's shared testing address.
     EMAIL_FROM: str = "AdsKinz <no-reply@mail.adskinz.me>"
     ADMIN_ALERT_EMAIL: str = "abdoulmadjidkingceymarkouma@gmail.com"
-    ENABLE_EMAIL: bool = False  # passe à True une fois RESEND_API_KEY renseigné
+    ENABLE_EMAIL: bool = True  # passe à True une fois RESEND_API_KEY renseigné
     # Internal console sign-in: click "Ask code" -> an 8-digit one-time code
     # is emailed here via Resend. Submitting that code together with this
     # fixed password (never sent to the frontend, compared server-side only)
