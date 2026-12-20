@@ -199,15 +199,23 @@ async def get_or_create_address(
 
 
 def _qr_payload(network: str, address: str, memo: str | None) -> str:
-    """Wallet-scannable URI, so the user does not retype the address."""
+    """Contenu du QR code. Il doit envoyer le BON jeton, pas la monnaie native.
+
+    * TON : lien ``ton://transfer`` avec ``jetton=`` (l'USDT est un jetton) ;
+      sans ce paramètre Tonkeeper/Wallet enverraient des TON, jamais crédités.
+    * TRC20 / BEP20 : l'adresse seule. Les URI ``tron:`` / ``ethereum:...@56``
+      déclenchent l'envoi de TRX / BNB dans beaucoup de portefeuilles ;
+      l'adresse nue est lue partout et l'utilisateur choisit l'USDT.
+    * BTC : URI ``bitcoin:`` standard (BIP21).
+    """
     if network == "ton":
-        base = f"ton://transfer/{address}"
-        return f"{base}?text={memo}" if memo else base
-    if network == "trc20":
-        return f"tron:{address}"
+        params = [f"jetton={settings.USDT_TON_JETTON_MASTER}"]
+        if memo:
+            params.append(f"text={memo}")
+        return f"ton://transfer/{address}?{'&'.join(params)}"
     if network == "btc":
         return f"bitcoin:{address}"
-    return f"ethereum:{address}@56"
+    return address
 
 
 async def build_deposit_address_response(

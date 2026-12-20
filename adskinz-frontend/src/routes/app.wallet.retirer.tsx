@@ -14,6 +14,7 @@ function Withdraw() {
   const w = useQuery(q.withdrawals);
   const [amount, setAmount] = useState("");
   const [address, setAddress] = useState("");
+  const [network, setNetwork] = useState<"ton" | "bnb">("ton");
   const n = Number(amount);
   const wd = useApiMutation(api.wallet.withdraw, {
     invalidate: [["wallet"], ["withdrawals"], ["wallet", "ledger"]],
@@ -26,7 +27,7 @@ function Withdraw() {
       <Q q={w}>{(d) => {
         const max = d.availableBalance;
         const min = d.minimum;
-        const ok = d.eligible && n >= min && n <= max && address.trim().length >= 10;
+        const ok = d.eligible && n >= min && n <= max && (network === "ton" ? /^U[Qf][A-Za-z0-9_-]{10,}$/.test(address.trim()) : /^0x[a-fA-F0-9]{40}$/.test(address.trim()));
         return (
           <div className={`${card} space-y-3`}>
             <p className="text-[13px] text-muted-foreground">Retirable : <b className="num text-foreground">{fmtUsd(max)}</b></p>
@@ -35,11 +36,13 @@ function Withdraw() {
               <input type="number" aria-label="Montant" className={`${inputCls} num`} placeholder="Montant en $" value={amount} onChange={(e) => setAmount(e.target.value)} />
               <button className={btnGhost} onClick={() => setAmount(String(max))}>Max</button>
             </div>
-            <input className={inputCls} placeholder="Adresse USDT (réseau TON)" value={address} onChange={(e) => setAddress(e.target.value)} />
+            <div className="grid grid-cols-2 gap-2">{(["ton", "bnb"] as const).map((n) => <button key={n} onClick={() => { setNetwork(n); setAddress(""); }} className={network === n ? btnPrimary : btnGhost}>{n === "ton" ? "USDT · TON" : "USDT · BEP20"}</button>)}</div>
+            <input className={inputCls} placeholder={network === "ton" ? "Adresse TON (UQ…)" : "Adresse BSC (0x…)"} value={address} onChange={(e) => setAddress(e.target.value)} autoCapitalize="none" autoCorrect="off" />
+            {address.trim().length > 0 && !ok && n >= min && n <= max && <p className="text-[12px] text-danger">Cette adresse n'a pas le bon format pour {network === "ton" ? "TON" : "BEP20"}.</p>}
             {n > 0 && n < min && <p className="text-[12px] text-danger">Le minimum de retrait est {fmtUsd(min)}.</p>}
             {n > max && <p className="text-[12px] text-danger">Montant supérieur au solde retirable.</p>}
-            <p className="text-[12px] text-subtle">Minimum {fmtUsd(min)} · USDT sur le réseau TON uniquement · Traitement sous 48 h.</p>
-            <button className={`${btnPrimary} w-full`} disabled={!ok || wd.isPending} onClick={() => wd.mutate({ amount: n, address: address.trim() })}>Demander le retrait</button>
+            <p className="text-[12px] text-subtle">Minimum {fmtUsd(min)} · USDT sur TON ou BEP20 · Vérifie bien l'adresse et le réseau.</p>
+            <button className={`${btnPrimary} w-full`} disabled={!ok || wd.isPending} onClick={() => wd.mutate({ amount: n, address: address.trim(), network })}>Demander le retrait</button>
           </div>
         );
       }}</Q>

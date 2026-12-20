@@ -54,7 +54,8 @@ def validate_preferred_slots(value: dict[str, list[int]] | None) -> dict[str, li
 # Channels
 # --------------------------------------------------------------------------- #
 class ChannelCreateRequest(RequestModel):
-    name: str = Field(min_length=settings.MIN_CHANNEL_NAME_LENGTH, max_length=160)
+    # Optionnel : si absent, le nom officiel du canal est lu sur Telegram.
+    name: str = Field(default="", max_length=160)
     public_link: str = Field(alias="publicLink")
     private_invite_link: str = Field(default="", alias="privateLink")
     admin_username: str = Field(default="", alias="adminUsername", max_length=64)

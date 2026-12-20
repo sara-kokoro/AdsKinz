@@ -301,6 +301,7 @@
     "pending_moderation": "In review",
     "approved_not_started": "Approved · ready",
     "building_trust": "Trust period",
+    "archived": "Archived",
     "suspended": "Suspended",
     "rejected": "Rejected",
     "awaiting_confirmation": "Pending",

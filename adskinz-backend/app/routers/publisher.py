@@ -20,12 +20,13 @@
 
 from __future__ import annotations
 
+import base64
 import uuid
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
-from fastapi import APIRouter, status
-from sqlalchemy import func, select
+from fastapi import APIRouter, Query, status
+from sqlalchemy import func, or_, select
 
 from app.config import settings
 from app.core.deps import ClientIPHashDep, CurrentPublisherDep, SessionDep
@@ -173,6 +174,67 @@ async def list_channels(
     return ChannelListResponse(items=items, total=len(items))
 
 
+@router.get("/channels/lookup", summary="Preview a Telegram channel before submitting it")
+async def lookup_channel(
+    publisher: CurrentPublisherDep,
+    session: SessionDep,
+    link: str = Query(..., max_length=300),
+) -> dict:
+    """Lit sur Telegram le nom, la photo et le nombre d'abonnés d'un canal, et
+    dit s'il est déjà inscrit sur AdsKinz (même lien OU même identifiant
+    Telegram), pour que l'éditeur n'ait rien à saisir à la main."""
+    from app.bot.aiogram_bot import fetch_chat_photo_bytes, resolve_chat_details, verify_bot_is_admin
+    from app.schemas.publisher import TG_LINK_RE
+
+    link = link.strip()
+    if not TG_LINK_RE.match(link):
+        raise BusinessRuleError("Link must be a valid https://t.me/... Telegram URL.")
+
+    details = await resolve_chat_details(link)
+    chat_id = details.get("chat_id")
+    if chat_id is None:
+        return {"found": False, "reason": details.get("error") or "not_found"}
+
+    existing = (
+        await session.execute(
+            select(Channel).where(
+                or_(Channel.telegram_chat_id == chat_id, func.lower(Channel.public_link) == link.lower())
+            )
+        )
+    ).scalars().first()
+
+    is_admin = can_post = can_delete = False
+    try:
+        is_admin, can_post, can_delete, _ = await verify_bot_is_admin(chat_id)
+    except Exception:  # noqa: BLE001
+        pass
+
+    photo: str | None = None
+    try:
+        raw = await fetch_chat_photo_bytes(chat_id)
+        if raw and len(raw) <= 300_000:
+            photo = "data:image/jpeg;base64," + base64.b64encode(raw).decode()
+    except Exception:  # noqa: BLE001
+        pass
+
+    members = int(details.get("members") or 0)
+    return {
+        "found": True,
+        "title": details.get("title"),
+        "username": details.get("username"),
+        "type": details.get("type"),
+        "subscribers": members,
+        "minSubscribers": settings.MIN_CHANNEL_SUBSCRIBERS,
+        "meetsMinimum": members >= settings.MIN_CHANNEL_SUBSCRIBERS,
+        "photo": photo,
+        "alreadyAdded": existing is not None,
+        "addedByYou": bool(existing is not None and existing.publisher_id == publisher.id),
+        "botIsAdmin": bool(is_admin),
+        "botCanPost": bool(can_post),
+        "botCanDelete": bool(can_delete),
+    }
+
+
 @router.post(
     "/channels",
     response_model=ChannelResponse,
@@ -195,24 +257,36 @@ async def create_channel(
     """
     duplicate = (
         await session.execute(
-            select(Channel.id).where(Channel.public_link == payload.public_link)
+            select(Channel.id).where(func.lower(Channel.public_link) == payload.public_link.lower())
         )
     ).scalar_one_or_none()
     if duplicate is not None:
         raise ConflictError("This channel has already been submitted.")
 
-    from app.bot.aiogram_bot import fetch_chat_photo_bytes, resolve_chat, verify_bot_is_admin
+    from app.bot.aiogram_bot import fetch_chat_photo_bytes, resolve_chat_details, verify_bot_is_admin
 
     telegram_chat_id: int | None = None
     telegram_username: str | None = None
+    telegram_title: str | None = None
     subscriber_count = settings.MIN_CHANNEL_SUBSCRIBERS
     bot_admin_verified = False
     bot_checked_at: datetime | None = None
     logo_url = payload.logo_url
 
     try:
-        chat_id, username, members, _ = await resolve_chat(payload.public_link)
+        details = await resolve_chat_details(payload.public_link)
+        chat_id = details.get("chat_id")
+        username = details.get("username")
+        members = details.get("members")
+        telegram_title = details.get("title")
         if chat_id is not None:
+            # Même canal sous un autre lien (ancien @username, lien d'invitation…) :
+            # l'identifiant Telegram est la seule vraie clé d'unicité.
+            same_chat = (
+                await session.execute(select(Channel.id).where(Channel.telegram_chat_id == chat_id))
+            ).scalar_one_or_none()
+            if same_chat is not None:
+                raise ConflictError("This channel has already been submitted.")
             telegram_chat_id = chat_id
             telegram_username = username
             if members is not None:
@@ -235,22 +309,28 @@ async def create_channel(
                     logo_url = upload_service.upload_channel_logo_bytes(
                         publisher_id=publisher.id, data=photo_bytes
                     )
-    except BusinessRuleError:
+    except (BusinessRuleError, ConflictError):
         raise
     except Exception:  # noqa: BLE001 - Telegram being unreachable must not block submission
         pass
+
+    name = (payload.name or telegram_title or "").strip()
+    if len(name) < settings.MIN_CHANNEL_NAME_LENGTH:
+        raise BusinessRuleError(
+            f"The channel name must have at least {settings.MIN_CHANNEL_NAME_LENGTH} characters."
+        )
 
     category = payload.category
     category_source = "manual" if category else None
     if category is None:
         detected, source = await channel_category_service.detect_category(
-            payload.name, payload.description
+            name, payload.description
         )
         category, category_source = detected, (source if detected else None)
 
     channel = Channel(
         publisher_id=publisher.id,
-        name=payload.name,
+        name=name,
         public_link=payload.public_link,
         private_invite_link=payload.private_invite_link,
         admin_username=payload.admin_username,

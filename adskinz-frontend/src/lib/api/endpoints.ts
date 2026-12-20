@@ -4,7 +4,7 @@ import type {
   ModerationResult, QueueCampaign, QueueChannel, QueueMiniApp, QueueResponse, QueueWithdrawal,
 } from "./admin-types";
 import type {
-  AuthTokens, Campaign, CampaignFormat, CampaignList, Channel, ChannelList, ChannelStats, Creative, DepositAddress,
+  AuthTokens, Campaign, CampaignFormat, CampaignList, Channel, ChannelList, ChannelLookup, ChannelStats, Creative, DepositAddress,
   DepositList, LedgerList, MiniApp, MiniAppList, Mode, Notification, RawUserProfile,
   AdvertiserStats, PublisherStats, Referrals, User, Wallet, WithdrawalList,
 } from "./types";
@@ -23,6 +23,47 @@ function toUser(r: RawUserProfile): User {
     hasPassword: r.has_password,
   };
 }
+
+
+// ---- Adaptateurs : le backend nomme certains champs autrement que les composants ----
+type RawChannel = {
+  id: string; name: string; language: string; subscribers: number; status: Channel["status"];
+  publicLink: string | null; privateLink: string | null; logoUrl: string | null; category: string | null;
+  maxAdsPerDay: number; trustEndsAt: string | null; botAdminVerified: boolean; rejectionReason: string | null;
+  impressions: number; earnings: number; createdAt: string | null;
+};
+const toChannel = (c: RawChannel): Channel => ({
+  id: c.id,
+  title: c.name,
+  publicLink: c.publicLink ?? c.privateLink ?? "",
+  language: c.language,
+  category: c.category ?? "other",
+  subscribers: c.subscribers,
+  adsPerDay: c.maxAdsPerDay,
+  status: c.status,
+  suspendReason: c.status === "suspended" && !c.botAdminVerified ? "bot_not_admin" : null,
+  trustEndsAt: c.trustEndsAt,
+  earned: Number(c.earnings),
+  views: c.impressions,
+  createdAt: c.createdAt ?? "",
+  logoUrl: c.logoUrl,
+  botAdminVerified: c.botAdminVerified,
+  rejectionReason: c.rejectionReason,
+});
+type RawMiniApp = {
+  id: string; name: string; url: string; kinzKey: string | null; status: string;
+  impressions: number; earnings: number; createdAt: string | null;
+};
+const toMiniApp = (m: RawMiniApp): MiniApp => ({
+  id: m.id,
+  name: m.name,
+  url: m.url,
+  sdkKey: m.kinzKey ?? "",
+  status: (m.status === "active" || m.status === "pending_moderation" || m.status === "rejected" ? m.status : "paused") as MiniApp["status"],
+  impressions: m.impressions,
+  earned: Number(m.earnings),
+  createdAt: m.createdAt ?? "",
+});
 
 const qs = (p: Record<string, string | number | boolean | undefined | null>) => {
   const u = new URLSearchParams();
@@ -58,8 +99,8 @@ export const api = {
     deposits: () => apiFetch<DepositList>("/billing/deposits"),
     withdrawals: () => apiFetch<WithdrawalList>("/publisher/withdrawals"),
     depositAddress: (network: string) => apiFetch<DepositAddress>(`/billing/deposit-address?network=${network}`),
-    // Retraits : USDT sur TON uniquement (/publisher/withdrawals). "address" doit être une adresse TON valide.
-    withdraw: (b: { amount: number; address: string; memo?: string }) =>
+    // Retraits : USDT sur TON ("UQ…") ou BEP20 / BNB Smart Chain ("0x…").
+    withdraw: (b: { amount: number; address: string; network: "ton" | "bnb"; memo?: string }) =>
       apiFetch<WithdrawalList["items"][number]>("/publisher/withdrawals", { method: "POST", json: b }),
   },
   campaigns: {
@@ -91,35 +132,44 @@ export const api = {
     stats: () => apiFetch<AdvertiserStats>("/advertiser/stats"),
   },
   channels: {
-    list: () => apiFetch<ChannelList>("/publisher/channels"),
-    // Le backend n'expose pas encore GET /publisher/channels/{id} : on retrouve
-    // la chaîne dans la liste complète, le temps que cette route soit ajoutée.
+    list: () =>
+      apiFetch<{ items: RawChannel[]; total: number }>("/publisher/channels").then((r) => ({ items: r.items.map(toChannel), total: r.total })),
+    // Le backend n'expose pas GET /publisher/channels/{id} : on retrouve la chaîne dans la liste.
     get: async (id: string) => {
-      const { items } = await apiFetch<ChannelList>("/publisher/channels");
+      const { items } = await apiFetch<{ items: RawChannel[] }>("/publisher/channels");
       const found = items.find((c) => c.id === id);
       if (!found) throw new ApiError(404, "not_found", "Channel not found");
-      return found;
+      return toChannel(found);
     },
     stats: (id: string) => apiFetch<ChannelStats>(`/publisher/channels/${id}/stats`),
-    create: (b: { publicLink: string; title: string; language: string; category: string; adsPerDay: number }) =>
-      apiFetch<Channel>("/publisher/channels", { method: "POST", json: b }),
-    start: (id: string) => apiFetch<Channel>(`/publisher/channels/${id}/start`, { method: "POST" }),
+    // Lit nom, photo, abonnés et doublon directement sur Telegram.
+    lookup: (link: string) => apiFetch<ChannelLookup>(`/publisher/channels/lookup${qs({ link })}`),
+    verifyBot: (id: string) => apiFetch<RawChannel>(`/publisher/channels/${id}/verify-bot`, { method: "POST" }).then(toChannel),
+    // Le nom est facultatif : s'il manque, le backend prend le nom officiel du canal sur Telegram.
+    create: (b: { publicLink: string; title?: string; language: string; category: string; adsPerDay: number }) =>
+      apiFetch<RawChannel>("/publisher/channels", {
+        method: "POST",
+        json: { publicLink: b.publicLink, name: b.title ?? "", language: b.language, category: b.category, maxAdsPerDay: b.adsPerDay },
+      }).then(toChannel),
+    start: (id: string) => apiFetch<RawChannel>(`/publisher/channels/${id}/start`, { method: "POST" }).then(toChannel),
     setPaused: (id: string, paused: boolean) =>
-      apiFetch<Channel>(`/publisher/channels/${id}/${paused ? "suspend" : "resume"}`, { method: "POST" }),
+      apiFetch<RawChannel>(`/publisher/channels/${id}/${paused ? "suspend" : "resume"}`, { method: "POST" }).then(toChannel),
     update: (id: string, b: { adsPerDay: number }) =>
-      apiFetch<Channel>(`/publisher/channels/${id}`, { method: "PATCH", json: b }),
+      apiFetch<RawChannel>(`/publisher/channels/${id}`, { method: "PATCH", json: { maxAdsPerDay: b.adsPerDay } }).then(toChannel),
     publisherStats: () => apiFetch<PublisherStats>("/publisher/stats"),
   },
   miniapps: {
-    list: () => apiFetch<MiniAppList>("/publisher/mini-apps"),
-    // Même limitation que pour les chaînes : pas de GET .../mini-apps/{id} côté backend pour l'instant.
+    list: () =>
+      apiFetch<{ items: RawMiniApp[]; total: number }>("/publisher/mini-apps").then((r) => ({ items: r.items.map(toMiniApp), total: r.total })),
     get: async (id: string) => {
-      const { items } = await apiFetch<MiniAppList>("/publisher/mini-apps");
+      const { items } = await apiFetch<{ items: RawMiniApp[] }>("/publisher/mini-apps");
       const found = items.find((a) => a.id === id);
       if (!found) throw new ApiError(404, "not_found", "Mini App not found");
-      return found;
+      return toMiniApp(found);
     },
-    create: (b: { name: string; url: string }) => apiFetch<MiniApp>("/publisher/mini-apps", { method: "POST", json: b }),
+    // Le backend exige la liste des formats : une Mini App ne sert que l'interstitiel.
+    create: (b: { name: string; url: string }) =>
+      apiFetch<RawMiniApp>("/publisher/mini-apps", { method: "POST", json: { ...b, formats: ["interstitial"] } }).then(toMiniApp),
   },
   account: {
     notifications: () => apiFetch<Notification[]>("/notifications"),

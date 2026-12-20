@@ -260,6 +260,33 @@ async def resolve_chat(public_link_or_username: str) -> tuple[int | None, str | 
     return chat.id, username, member_count, None
 
 
+async def resolve_chat_details(public_link_or_username: str) -> dict:
+    """Comme ``resolve_chat`` mais renvoie aussi le nom et le type du chat.
+
+    Clés : chat_id, username, title, members, type, error (None si tout va bien).
+    """
+    chat_ref = _normalise_public_chat(public_link_or_username)
+    if not chat_ref:
+        return {"error": "A public Telegram link or username is required."}
+    try:
+        bot = get_bot()
+        chat = await bot.get_chat(chat_ref)
+        members = await bot.get_chat_member_count(chat.id)
+    except (TelegramForbiddenError, TelegramBadRequest) as exc:
+        return {"error": str(exc)}
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("bot.chat_resolution_failed chat=%s error=%s", chat_ref, exc)
+        return {"error": str(exc)}
+    return {
+        "chat_id": chat.id,
+        "username": f"@{chat.username}" if chat.username else None,
+        "title": chat.title,
+        "members": members,
+        "type": chat.type,
+        "error": None,
+    }
+
+
 async def post_ad(
     chat_id: int | str,
     text: str,

@@ -111,7 +111,10 @@ export type ChannelStatus =
   | "active"
   | "paused"
   | "suspended"
+  | "archived"
   | "rejected";
+/** Forme utilisée par les composants (voir `toChannel()` dans endpoints.ts) :
+ * le backend répond name / maxAdsPerDay / earnings / impressions. */
 export type Channel = {
   id: string;
   title: string;
@@ -126,14 +129,54 @@ export type Channel = {
   earned: number;
   views: number;
   createdAt: string;
+  logoUrl: string | null;
+  botAdminVerified: boolean;
+  rejectionReason: string | null;
 };
-export type ChannelStats = { days: { date: string; views: number; earned: number }[] };
+/** Réponse de GET /publisher/channels/{id}/stats (pas de série par jour côté backend). */
+export type ChannelStats = {
+  channelId: string;
+  status: string;
+  subscribers: number;
+  lifetimeImpressions: number;
+  lifetimeClicks: number;
+  lifetimeEarnings: number;
+  ctr: number;
+  effectiveCpm: number;
+  last24hImpressions: number;
+  last24hClicks: number;
+  last24hEarnings: number;
+  adsToday: number;
+  maxAdsPerDay: number;
+  effectiveMaxAdsPerDay: number;
+  livePostsCount: number;
+  botAdminVerified: boolean;
+  trustHoursLeft: number;
+};
+/** Aperçu d'un canal lu sur Telegram avant l'envoi (GET /publisher/channels/lookup). */
+export type ChannelLookup =
+  | { found: false; reason: string }
+  | {
+      found: true;
+      title: string | null;
+      username: string | null;
+      type: string | null;
+      subscribers: number;
+      minSubscribers: number;
+      meetsMinimum: boolean;
+      photo: string | null;
+      alreadyAdded: boolean;
+      addedByYou: boolean;
+      botIsAdmin: boolean;
+      botCanPost: boolean;
+      botCanDelete: boolean;
+    };
 export type MiniApp = {
   id: string;
   name: string;
   url: string;
   sdkKey: string;
-  status: "active" | "pending_moderation" | "paused";
+  status: "active" | "pending_moderation" | "paused" | "rejected";
   impressions: number;
   earned: number;
   createdAt: string;
