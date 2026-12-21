@@ -46,6 +46,9 @@ export type AdminChannel = {
   publicLink: string | null; telegramUsername: string | null; lifetimeEarnings: number; createdAt: string | null;
   category: string | null; categorySource: string | null;
 };
+export type AdminChannelDetail = AdminChannel & import("./types").ChannelInfo & {
+  declaredLanguage: string | null; botAdminVerified: boolean;
+};
 export type AdminUser = {
   id: string; email: string | null; displayName: string | null; telegramUsername: string | null;
   role: "advertiser" | "publisher"; isBlocked: boolean; blockedReason: string | null;

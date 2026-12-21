@@ -4,6 +4,7 @@ import { useState } from "react";
 import { api } from "@/lib/api/endpoints";
 import { useApiMutation } from "@/hooks/use-api";
 import { PageHeader, btnGhost, btnPrimary } from "@/components/app/PageHeader";
+import { AdminChannelDetails } from "@/components/app/ChannelDetails";
 import { Empty, Q, card } from "@/components/app/Q";
 import { ChannelStatusPill, Field, SearchBar, when } from "@/components/admin/ui";
 import { fmtInt, fmtUsd } from "@/lib/format";
@@ -37,6 +38,7 @@ function Channels() {
                     <Field label="Créée" value={when(c.createdAt)} />
                   </div>
                   {c.publicLink && <a href={c.publicLink} target="_blank" rel="noopener noreferrer" className="mt-3 block break-all text-[12px] text-primary underline">{c.publicLink}</a>}
+                  <div className="mt-3"><AdminChannelDetails id={c.id} /></div>
                   <div className="mt-4 flex gap-2">
                     {c.status === "approved_not_started" && <button disabled={act.isPending} onClick={() => act.mutate({ id: c.id, action: "start" })} className={`${btnPrimary} flex-1`}>Démarrer</button>}
                     {c.status === "active" && <button disabled={act.isPending} onClick={() => act.mutate({ id: c.id, action: "suspend" })} className={`${btnGhost} flex-1`}>Suspendre</button>}

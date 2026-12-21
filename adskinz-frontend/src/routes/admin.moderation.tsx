@@ -1,3 +1,4 @@
+import { AdminChannelDetails } from "@/components/app/ChannelDetails";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
@@ -116,6 +117,7 @@ function Channels() {
                   <Field label="Pubs / jour" value={c.maxAdsPerDay} />
                 </div>
                 {c.publicLink && <a href={c.publicLink} target="_blank" rel="noopener noreferrer" className="mt-3 block break-all text-[12px] text-primary underline">{c.publicLink}</a>}
+                <div className="mt-3"><AdminChannelDetails id={c.id} /></div>
                 <Decision kind="channels" id={c.id} />
               </div>
             ))}

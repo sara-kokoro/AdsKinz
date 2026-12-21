@@ -164,6 +164,15 @@ class AdminChannelDetailResponse(AdminChannelItem):
     maxAdsPerDay: int = 1
     botAdminVerified: bool = False
     startedAt: datetime | None = None
+    telegramChatId: str | None = None
+    preferredSlots: dict[str, list[int]] | None = None
+    rejectionReason: str | None = None
+    subscribersUpdatedAt: datetime | None = None
+    botAdminLastCheckedAt: datetime | None = None
+    approvedAt: datetime | None = None
+    suspendedAt: datetime | None = None
+    archivedAt: datetime | None = None
+    lastAdPostedAt: datetime | None = None
 
 
 class AdminChannelListResponse(APIModel):

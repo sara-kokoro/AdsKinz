@@ -1,10 +1,10 @@
 import { ApiError, apiFetch } from "./client";
 import type {
-  AdminChannel, AdminList, AdminOverview, AdminSession, AdminUser, Anomaly, AuditEntry, FinancePeriod, Finances,
+  AdminChannel, AdminChannelDetail, AdminList, AdminOverview, AdminSession, AdminUser, Anomaly, AuditEntry, FinancePeriod, Finances,
   ModerationResult, QueueCampaign, QueueChannel, QueueMiniApp, QueueResponse, QueueWithdrawal,
 } from "./admin-types";
 import type {
-  AuthTokens, Campaign, CampaignFormat, CampaignList, Channel, ChannelList, ChannelLookup, ChannelStats, Creative, DepositAddress,
+  AuthTokens, Campaign, CampaignFormat, CampaignList, Channel, ChannelList, ChannelInfo, ChannelLookup, ChannelStats, Creative, DepositAddress,
   DepositList, LedgerList, MiniApp, MiniAppList, Mode, Notification, RawUserProfile,
   AdvertiserStats, PublisherStats, Referrals, User, Wallet, WithdrawalList,
 } from "./types";
@@ -29,7 +29,7 @@ function toUser(r: RawUserProfile): User {
 
 
 // ---- Adaptateurs : le backend nomme certains champs autrement que les composants ----
-type RawChannel = {
+type RawChannel = ChannelInfo & {
   id: string; name: string; language: string; subscribers: number; status: Channel["status"];
   publicLink: string | null; privateLink: string | null; logoUrl: string | null; category: string | null;
   maxAdsPerDay: number; trustEndsAt: string | null; botAdminVerified: boolean; rejectionReason: string | null;
@@ -52,6 +52,7 @@ const toChannel = (c: RawChannel): Channel => ({
   logoUrl: c.logoUrl,
   botAdminVerified: c.botAdminVerified,
   rejectionReason: c.rejectionReason,
+  info: c,
 });
 type RawMiniApp = {
   id: string; name: string; url: string; kinzKey: string | null; status: string;
@@ -208,6 +209,7 @@ export const api = {
     markPaid: (id: string, txHash: string) =>
       apiFetch<ModerationResult>(`/admin/queue/withdrawals/${id}/mark-paid`, { ...A, method: "POST", json: { txHash } }),
     channels: (p: { search?: string; page?: number } = {}) => apiFetch<AdminList<AdminChannel>>(`/admin/channels${qs(p)}`, A),
+    channel: (id: string) => apiFetch<AdminChannelDetail>(`/admin/channels/${id}`, A),
     channelAction: (id: string, action: "start" | "suspend" | "resume" | "archive") =>
       apiFetch<unknown>(`/admin/channels/${id}/${action}`, { ...A, method: "POST", json: {} }),
     users: (p: { role: "advertiser" | "publisher"; search?: string; page?: number }) =>

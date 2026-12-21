@@ -429,6 +429,15 @@ async def admin_channel_detail(
         maxAdsPerDay=channel.max_ads_per_day,
         botAdminVerified=channel.bot_admin_verified,
         startedAt=channel.started_at,
+        telegramChatId=str(channel.telegram_chat_id) if channel.telegram_chat_id else None,
+        botAdminLastCheckedAt=channel.bot_admin_last_checked_at,
+        suspendedAt=channel.suspended_at,
+        archivedAt=channel.archived_at,
+        lastAdPostedAt=channel.last_ad_posted_at,
+        preferredSlots=channel.preferred_slots,
+        rejectionReason=channel.rejection_reason,
+        subscribersUpdatedAt=channel.subscriber_count_updated_at,
+        approvedAt=channel.approved_at,
     )
 
 
