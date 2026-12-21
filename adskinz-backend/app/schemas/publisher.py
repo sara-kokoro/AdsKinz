@@ -156,10 +156,11 @@ class ChannelResponse(APIModel):
     createdAt: datetime | None = None
     approvedAt: datetime | None = None
     startedAt: datetime | None = None
-    description: str | None = None
-    telegramChatId: str | None = None
+    # Identité et historique Telegram (visibles dans la fiche détaillée de la chaîne).
+    telegramChatId: int | None = None
     telegramUsername: str | None = None
-    botAdminLastCheckedAt: datetime | None = None
+    description: str | None = None
+    botAdminCheckedAt: datetime | None = None
     suspendedAt: datetime | None = None
     archivedAt: datetime | None = None
     lastAdPostedAt: datetime | None = None

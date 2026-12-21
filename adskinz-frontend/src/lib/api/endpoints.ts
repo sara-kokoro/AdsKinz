@@ -4,7 +4,7 @@ import type {
   ModerationResult, QueueCampaign, QueueChannel, QueueMiniApp, QueueResponse, QueueWithdrawal,
 } from "./admin-types";
 import type {
-  AuthTokens, Campaign, CampaignFormat, CampaignList, Channel, ChannelList, ChannelInfo, ChannelLookup, ChannelStats, Creative, DepositAddress,
+  AuthTokens, Campaign, CampaignFormat, CampaignList, Channel, ChannelList, ChannelLookup, ChannelStats, Creative, DepositAddress,
   DepositList, LedgerList, MiniApp, MiniAppList, Mode, Notification, RawUserProfile,
   AdvertiserStats, PublisherStats, Referrals, User, Wallet, WithdrawalList,
 } from "./types";
@@ -29,11 +29,16 @@ function toUser(r: RawUserProfile): User {
 
 
 // ---- Adaptateurs : le backend nomme certains champs autrement que les composants ----
-type RawChannel = ChannelInfo & {
+type RawChannel = {
   id: string; name: string; language: string; subscribers: number; status: Channel["status"];
   publicLink: string | null; privateLink: string | null; logoUrl: string | null; category: string | null;
   maxAdsPerDay: number; trustEndsAt: string | null; botAdminVerified: boolean; rejectionReason: string | null;
   impressions: number; earnings: number; createdAt: string | null;
+  telegramChatId: number | null; telegramUsername: string | null; description: string | null;
+  adminUsername: string | null; categorySource: string | null; subscribersUpdatedAt: string | null;
+  preferredSlots: Record<string, number[]> | null; trustHoursLeft: number; effectiveMaxAdsPerDay: number;
+  adsToday: number; approvedAt: string | null; startedAt: string | null; botAdminCheckedAt: string | null;
+  suspendedAt: string | null; archivedAt: string | null; lastAdPostedAt: string | null;
 };
 const toChannel = (c: RawChannel): Channel => ({
   id: c.id,
@@ -52,7 +57,23 @@ const toChannel = (c: RawChannel): Channel => ({
   logoUrl: c.logoUrl,
   botAdminVerified: c.botAdminVerified,
   rejectionReason: c.rejectionReason,
-  info: c,
+  telegramChatId: c.telegramChatId ?? null,
+  telegramUsername: c.telegramUsername ?? null,
+  description: c.description ?? null,
+  adminUsername: c.adminUsername ?? null,
+  privateLink: c.privateLink ?? null,
+  categorySource: c.categorySource ?? null,
+  subscribersUpdatedAt: c.subscribersUpdatedAt ?? null,
+  preferredSlots: c.preferredSlots ?? null,
+  trustHoursLeft: c.trustHoursLeft ?? 0,
+  effectiveAdsPerDay: c.effectiveMaxAdsPerDay ?? c.maxAdsPerDay,
+  adsToday: c.adsToday ?? 0,
+  approvedAt: c.approvedAt ?? null,
+  startedAt: c.startedAt ?? null,
+  botAdminCheckedAt: c.botAdminCheckedAt ?? null,
+  suspendedAt: c.suspendedAt ?? null,
+  archivedAt: c.archivedAt ?? null,
+  lastAdPostedAt: c.lastAdPostedAt ?? null,
 });
 type RawMiniApp = {
   id: string; name: string; url: string; kinzKey: string | null; status: string;
@@ -157,36 +178,18 @@ export const api = {
     lookup: (link: string) => apiFetch<ChannelLookup>(`/publisher/channels/lookup${qs({ link })}`),
     verifyBot: (id: string) => apiFetch<RawChannel>(`/publisher/channels/${id}/verify-bot`, { method: "POST" }).then(toChannel),
     // Le nom est facultatif : s'il manque, le backend prend le nom officiel du canal sur Telegram.
-    create: (b: {
-      publicLink: string; title?: string; language: string; category?: string; adsPerDay: number;
-      description?: string; adminUsername?: string; privateLink?: string; preferredSlots?: Record<string, number[]>;
-    }) =>
+    create: (b: { publicLink: string; title?: string; language: string; category: string; adsPerDay: number }) =>
       apiFetch<RawChannel>("/publisher/channels", {
         method: "POST",
-        json: {
-          publicLink: b.publicLink, name: b.title ?? "", language: b.language, maxAdsPerDay: b.adsPerDay,
-          ...(b.category ? { category: b.category } : {}),
-          ...(b.description?.trim() ? { description: b.description.trim() } : {}),
-          ...(b.adminUsername?.trim() ? { adminUsername: b.adminUsername.trim() } : {}),
-          ...(b.privateLink?.trim() ? { privateLink: b.privateLink.trim() } : {}),
-          ...(b.preferredSlots && Object.keys(b.preferredSlots).length ? { preferredSlots: b.preferredSlots } : {}),
-        },
+        json: { publicLink: b.publicLink, name: b.title ?? "", language: b.language, category: b.category, maxAdsPerDay: b.adsPerDay },
       }).then(toChannel),
     // « Supprimer » : la chaîne est archivée (les gains et l'historique restent en base).
     archive: (id: string) => apiFetch<RawChannel>(`/publisher/channels/${id}/archive`, { method: "POST" }).then(toChannel),
     start: (id: string) => apiFetch<RawChannel>(`/publisher/channels/${id}/start`, { method: "POST" }).then(toChannel),
     setPaused: (id: string, paused: boolean) =>
       apiFetch<RawChannel>(`/publisher/channels/${id}/${paused ? "suspend" : "resume"}`, { method: "POST" }).then(toChannel),
-    // Seuls les champs fournis sont envoyés (le backend ignore ceux qui manquent).
-    update: (id: string, b: { adsPerDay?: number; preferredSlots?: Record<string, number[]>; category?: string | null }) =>
-      apiFetch<RawChannel>(`/publisher/channels/${id}`, {
-        method: "PATCH",
-        json: {
-          ...(b.adsPerDay !== undefined ? { maxAdsPerDay: b.adsPerDay } : {}),
-          ...(b.preferredSlots !== undefined ? { preferredSlots: b.preferredSlots } : {}),
-          ...(b.category !== undefined ? { category: b.category } : {}),
-        },
-      }).then(toChannel),
+    update: (id: string, b: { adsPerDay: number }) =>
+      apiFetch<RawChannel>(`/publisher/channels/${id}`, { method: "PATCH", json: { maxAdsPerDay: b.adsPerDay } }).then(toChannel),
     publisherStats: () => apiFetch<PublisherStats>("/publisher/stats"),
   },
   miniapps: {
@@ -227,7 +230,7 @@ export const api = {
     markPaid: (id: string, txHash: string) =>
       apiFetch<ModerationResult>(`/admin/queue/withdrawals/${id}/mark-paid`, { ...A, method: "POST", json: { txHash } }),
     channels: (p: { search?: string; page?: number } = {}) => apiFetch<AdminList<AdminChannel>>(`/admin/channels${qs(p)}`, A),
-    channel: (id: string) => apiFetch<AdminChannelDetail>(`/admin/channels/${id}`, A),
+    channelDetail: (id: string) => apiFetch<AdminChannelDetail>(`/admin/channels/${id}`, A),
     channelAction: (id: string, action: "start" | "suspend" | "resume" | "archive") =>
       apiFetch<unknown>(`/admin/channels/${id}/${action}`, { ...A, method: "POST", json: {} }),
     users: (p: { role: "advertiser" | "publisher"; search?: string; page?: number }) =>

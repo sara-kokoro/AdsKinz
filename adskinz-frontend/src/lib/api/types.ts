@@ -114,15 +114,6 @@ export type ChannelStatus =
   | "suspended"
   | "archived"
   | "rejected";
-export type ChannelInfo = {
-  publicLink?: string | null; privateLink?: string | null; adminUsername?: string | null; description?: string | null;
-  telegramChatId?: string | null; telegramUsername?: string | null; categorySource?: string | null;
-  preferredSlots?: Record<string, number[]> | null; rejectionReason?: string | null; trustHoursLeft?: number;
-  subscribersUpdatedAt?: string | null; botAdminLastCheckedAt?: string | null; createdAt?: string | null;
-  approvedAt?: string | null; startedAt?: string | null; suspendedAt?: string | null; archivedAt?: string | null;
-  lastAdPostedAt?: string | null; maxAdsPerDay?: number; effectiveMaxAdsPerDay?: number; adsToday?: number;
-  trustEndsAt?: string | null; botAdminVerified?: boolean; category?: string | null; language?: string; declaredLanguage?: string | null;
-};
 /** Forme utilisée par les composants (voir `toChannel()` dans endpoints.ts) :
  * le backend répond name / maxAdsPerDay / earnings / impressions. */
 export type Channel = {
@@ -142,7 +133,24 @@ export type Channel = {
   logoUrl: string | null;
   botAdminVerified: boolean;
   rejectionReason: string | null;
-  info?: ChannelInfo;
+  // Fiche détaillée
+  telegramChatId: number | null;
+  telegramUsername: string | null;
+  description: string | null;
+  adminUsername: string | null;
+  privateLink: string | null;
+  categorySource: string | null;
+  subscribersUpdatedAt: string | null;
+  preferredSlots: Record<string, number[]> | null;
+  trustHoursLeft: number;
+  effectiveAdsPerDay: number;
+  adsToday: number;
+  approvedAt: string | null;
+  startedAt: string | null;
+  botAdminCheckedAt: string | null;
+  suspendedAt: string | null;
+  archivedAt: string | null;
+  lastAdPostedAt: string | null;
 };
 /** Réponse de GET /publisher/channels/{id}/stats (pas de série par jour côté backend). */
 export type ChannelStats = {
