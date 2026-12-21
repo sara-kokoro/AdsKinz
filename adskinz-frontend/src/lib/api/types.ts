@@ -120,7 +120,8 @@ export type ChannelInfo = {
   preferredSlots?: Record<string, number[]> | null; rejectionReason?: string | null; trustHoursLeft?: number;
   subscribersUpdatedAt?: string | null; botAdminLastCheckedAt?: string | null; createdAt?: string | null;
   approvedAt?: string | null; startedAt?: string | null; suspendedAt?: string | null; archivedAt?: string | null;
-  lastAdPostedAt?: string | null; maxAdsPerDay?: number;
+  lastAdPostedAt?: string | null; maxAdsPerDay?: number; effectiveMaxAdsPerDay?: number; adsToday?: number;
+  trustEndsAt?: string | null; botAdminVerified?: boolean; category?: string | null; language?: string; declaredLanguage?: string | null;
 };
 /** Forme utilisée par les composants (voir `toChannel()` dans endpoints.ts) :
  * le backend répond name / maxAdsPerDay / earnings / impressions. */

@@ -157,18 +157,36 @@ export const api = {
     lookup: (link: string) => apiFetch<ChannelLookup>(`/publisher/channels/lookup${qs({ link })}`),
     verifyBot: (id: string) => apiFetch<RawChannel>(`/publisher/channels/${id}/verify-bot`, { method: "POST" }).then(toChannel),
     // Le nom est facultatif : s'il manque, le backend prend le nom officiel du canal sur Telegram.
-    create: (b: { publicLink: string; title?: string; language: string; category: string; adsPerDay: number }) =>
+    create: (b: {
+      publicLink: string; title?: string; language: string; category?: string; adsPerDay: number;
+      description?: string; adminUsername?: string; privateLink?: string; preferredSlots?: Record<string, number[]>;
+    }) =>
       apiFetch<RawChannel>("/publisher/channels", {
         method: "POST",
-        json: { publicLink: b.publicLink, name: b.title ?? "", language: b.language, category: b.category, maxAdsPerDay: b.adsPerDay },
+        json: {
+          publicLink: b.publicLink, name: b.title ?? "", language: b.language, maxAdsPerDay: b.adsPerDay,
+          ...(b.category ? { category: b.category } : {}),
+          ...(b.description?.trim() ? { description: b.description.trim() } : {}),
+          ...(b.adminUsername?.trim() ? { adminUsername: b.adminUsername.trim() } : {}),
+          ...(b.privateLink?.trim() ? { privateLink: b.privateLink.trim() } : {}),
+          ...(b.preferredSlots && Object.keys(b.preferredSlots).length ? { preferredSlots: b.preferredSlots } : {}),
+        },
       }).then(toChannel),
     // « Supprimer » : la chaîne est archivée (les gains et l'historique restent en base).
     archive: (id: string) => apiFetch<RawChannel>(`/publisher/channels/${id}/archive`, { method: "POST" }).then(toChannel),
     start: (id: string) => apiFetch<RawChannel>(`/publisher/channels/${id}/start`, { method: "POST" }).then(toChannel),
     setPaused: (id: string, paused: boolean) =>
       apiFetch<RawChannel>(`/publisher/channels/${id}/${paused ? "suspend" : "resume"}`, { method: "POST" }).then(toChannel),
-    update: (id: string, b: { adsPerDay: number }) =>
-      apiFetch<RawChannel>(`/publisher/channels/${id}`, { method: "PATCH", json: { maxAdsPerDay: b.adsPerDay } }).then(toChannel),
+    // Seuls les champs fournis sont envoyés (le backend ignore ceux qui manquent).
+    update: (id: string, b: { adsPerDay?: number; preferredSlots?: Record<string, number[]>; category?: string | null }) =>
+      apiFetch<RawChannel>(`/publisher/channels/${id}`, {
+        method: "PATCH",
+        json: {
+          ...(b.adsPerDay !== undefined ? { maxAdsPerDay: b.adsPerDay } : {}),
+          ...(b.preferredSlots !== undefined ? { preferredSlots: b.preferredSlots } : {}),
+          ...(b.category !== undefined ? { category: b.category } : {}),
+        },
+      }).then(toChannel),
     publisherStats: () => apiFetch<PublisherStats>("/publisher/stats"),
   },
   miniapps: {

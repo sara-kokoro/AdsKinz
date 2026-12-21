@@ -1,3 +1,4 @@
+import { categoryLabel } from "@/lib/constants";
 import { AdminChannelDetails } from "@/components/app/ChannelDetails";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -113,7 +114,7 @@ function Channels() {
                 <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
                   <Field label="Abonnés" value={fmtInt(c.subscribers)} />
                   <Field label="Langue" value={c.language} />
-                  <Field label="Catégorie" value={c.category ?? "—"} />
+                  <Field label="Catégorie" value={c.category ? `${categoryLabel(c.category)} (${c.categorySource === "manual" ? "manuelle" : c.categorySource ? "auto" : "non classée"})` : "—"} />
                   <Field label="Pubs / jour" value={c.maxAdsPerDay} />
                 </div>
                 {c.publicLink && <a href={c.publicLink} target="_blank" rel="noopener noreferrer" className="mt-3 block break-all text-[12px] text-primary underline">{c.publicLink}</a>}

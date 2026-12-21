@@ -8,6 +8,7 @@ import { AdminChannelDetails } from "@/components/app/ChannelDetails";
 import { Empty, Q, card } from "@/components/app/Q";
 import { ChannelStatusPill, Field, SearchBar, when } from "@/components/admin/ui";
 import { fmtInt, fmtUsd } from "@/lib/format";
+import { categoryLabel } from "@/lib/constants";
 
 export const Route = createFileRoute("/admin/chaines")({ component: Channels });
 
@@ -28,13 +29,13 @@ function Channels() {
               {d.items.map((c) => (
                 <div key={c.id} className={card}>
                   <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0"><p className="truncate text-[16px] font-bold">{c.name}</p><p className="truncate text-[12px] text-subtle">{c.publisherEmail ?? "—"}</p></div>
+                    <div className="min-w-0"><p className="truncate text-[16px] font-bold">{c.name}</p>{c.telegramUsername && <p className="truncate text-[12px] text-primary">@{c.telegramUsername.replace(/^@+/, "")}</p>}<p className="truncate text-[12px] text-subtle">{c.publisherEmail ?? "—"}</p></div>
                     <ChannelStatusPill status={c.status} />
                   </div>
                   <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
                     <Field label="Abonnés" value={fmtInt(c.subscribers)} />
                     <Field label="Gains cumulés" value={fmtUsd(c.lifetimeEarnings)} />
-                    <Field label="Catégorie" value={c.category ?? "—"} />
+                    <Field label="Catégorie" value={c.category ? <>{categoryLabel(c.category)}<span className="ml-1.5 text-[11px] text-subtle">({c.categorySource === "manual" ? "manuelle" : c.categorySource ? "auto" : "non classée"})</span></> : "—"} />
                     <Field label="Créée" value={when(c.createdAt)} />
                   </div>
                   {c.publicLink && <a href={c.publicLink} target="_blank" rel="noopener noreferrer" className="mt-3 block break-all text-[12px] text-primary underline">{c.publicLink}</a>}
