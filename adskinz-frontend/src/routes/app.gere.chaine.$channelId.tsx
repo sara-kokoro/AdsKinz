@@ -26,10 +26,10 @@ function Detail() {
 }
 
 function Body({ c }: { c: Channel }) {
+  const { t } = useT();
   const inv = [["channel", c.id], ["channels"]];
   const stats = useQuery({ ...q.channelStats(c.id), refetchInterval: 60_000 });
   const start = useApiMutation(() => api.channels.start(c.id), { invalidate: inv, success: t("chan.deliveryStarted") });
-  const { t } = useT();
   const deactivate = useApiMutation(() => api.channels.setPaused(c.id, true), { invalidate: inv, success: t("chan.deactivated") });
   const reactivate = useApiMutation(() => api.channels.setPaused(c.id, false), { invalidate: inv, success: t("chan.reactivated") });
   const upd = useApiMutation((n: number) => api.channels.update(c.id, { adsPerDay: n }), { invalidate: inv, success: t("chan.saved") });
