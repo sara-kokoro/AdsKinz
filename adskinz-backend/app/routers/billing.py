@@ -32,6 +32,16 @@ router = APIRouter(prefix="/billing", tags=["billing"])
 
 
 @router.get(
+    "/deposit-networks",
+    summary="Deposit networks currently available (those that are configured)",
+)
+async def deposit_networks(advertiser: CurrentAdvertiserDep) -> dict:
+    """The list shown in the top-up dropdown. A network appears as soon as its
+    setting is filled in (TON_DEPOSIT_ADDRESS, XPUB_*...), no front-end change."""
+    return {"items": wallet_service.available_networks()}
+
+
+@router.get(
     "/deposit-address",
     response_model=DepositAddressResponse,
     summary="Deposit address for a network",
@@ -39,7 +49,7 @@ router = APIRouter(prefix="/billing", tags=["billing"])
 async def deposit_address(
     advertiser: CurrentAdvertiserDep,
     session: SessionDep,
-    network: Literal["ton", "trc20", "bnb", "btc"] = Query(
+    network: str = Query(
         ..., description="Blockchain network to deposit USDT on"
     ),
 ) -> DepositAddressResponse:
@@ -61,7 +71,7 @@ async def deposit_address(
 )
 async def deposit_address_verify(
     advertiser: CurrentAdvertiserDep,
-    network: Literal["ton", "trc20", "bnb", "btc"] = Query(
+    network: str = Query(
         ..., description="Blockchain network to check"
     ),
 ) -> dict:

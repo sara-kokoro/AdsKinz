@@ -42,7 +42,6 @@ BSC_PATH = "m/44'/60'/0'/0/{index}"
 BTC_PATH_P2WPKH = "m/84'/0'/0'/0/{index}"
 BTC_PATH_P2PKH = "m/44'/0'/0'/0/{index}"
 
-SUPPORTED_NETWORKS = ("ton", "trc20", "bnb", "btc")
 
 
 def btc_enabled() -> bool:
@@ -94,26 +93,71 @@ def _derive_btc(xpub: str, index: int) -> str:
     return ctx.Change(Bip44Changes.CHAIN_EXT).AddressIndex(index).PublicKey().ToAddress()
 
 
+def _derive_ton(_index: int) -> str:
+    if not settings.TON_DEPOSIT_ADDRESS:
+        raise ConfigurationError("TON deposits are not configured on this instance.")
+    # TON uses a single shared address; advertisers are told apart by memo.
+    return settings.TON_DEPOSIT_ADDRESS.strip()
+
+
+def _derive_trc20(index: int) -> str:
+    if not settings.XPUB_TRC20:
+        raise ConfigurationError("TRC20 deposits are not configured on this instance.")
+    return _derive_tron(settings.XPUB_TRC20, index)
+
+
+def _derive_bnb(index: int) -> str:
+    if not settings.XPUB_BEP20:
+        raise ConfigurationError("BNB deposits are not configured on this instance.")
+    return _derive_bsc(settings.XPUB_BEP20, index)
+
+
+def _derive_btc_network(index: int) -> str:
+    if not btc_enabled():
+        raise ConfigurationError("Bitcoin deposits are not enabled on this instance.")
+    return _derive_btc(settings.XPUB_BTC, index)
+
+
+# One line per deposit network. To add a coin later: write its ``_derive_xxx``
+# function above, register it here, and add its label / warning in
+# app/schemas/billing.py. Everything else (address refresh when a setting
+# changes, validation of the network name) follows automatically.
+_DERIVERS = {
+    "ton": _derive_ton,
+    "trc20": _derive_trc20,
+    "bnb": _derive_bnb,
+    "btc": _derive_btc_network,
+}
+SUPPORTED_NETWORKS = tuple(_DERIVERS)
+
+
+def available_networks() -> list[dict[str, str]]:
+    """Networks whose settings are filled in right now (probed with index 0)."""
+    out: list[dict[str, str]] = []
+    for network in SUPPORTED_NETWORKS:
+        try:
+            _DERIVERS[network](0)
+        except ConfigurationError:
+            continue
+        except Exception:  # noqa: BLE001 - a broken key must not hide the other networks
+            logger.exception("wallet.network_probe_failed network=%s", network)
+            continue
+        out.append(
+            {
+                "id": network,
+                "label": NETWORK_LABELS.get(network, network.upper()),
+                "asset": "BTC" if network == "btc" else "USDT",
+            }
+        )
+    return out
+
+
 def derive_address(network: str, index: int) -> str:
     """Public entry point for derivation. Never touches a private key."""
-    if network == "trc20":
-        if not settings.XPUB_TRC20:
-            raise ConfigurationError("TRC20 deposits are not configured on this instance.")
-        return _derive_tron(settings.XPUB_TRC20, index)
-    if network == "bnb":
-        if not settings.XPUB_BEP20:
-            raise ConfigurationError("BNB deposits are not configured on this instance.")
-        return _derive_bsc(settings.XPUB_BEP20, index)
-    if network == "btc":
-        if not btc_enabled():
-            raise ConfigurationError("Bitcoin deposits are not enabled on this instance.")
-        return _derive_btc(settings.XPUB_BTC, index)
-    if network == "ton":
-        if not settings.TON_DEPOSIT_ADDRESS:
-            raise ConfigurationError("TON deposits are not configured on this instance.")
-        # TON uses a single shared address; advertisers are told apart by memo.
-        return settings.TON_DEPOSIT_ADDRESS
-    raise ValidationError("Unsupported deposit network.")
+    deriver = _DERIVERS.get(network)
+    if deriver is None:
+        raise ValidationError("Unsupported deposit network.")
+    return deriver(index)
 
 
 _MEMO_ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
@@ -138,6 +182,11 @@ def memo_for_advertiser(advertiser: Advertiser) -> str:
         value, rem = divmod(value, base)
         out.append(_MEMO_ALPHABET[rem])
     return "".join(out)
+
+
+def is_current_memo_format(memo: str | None) -> bool:
+    """True for a memo made by ``memo_for_advertiser`` (27 letters/digits)."""
+    return bool(memo) and len(memo) == _MEMO_LENGTH and memo.isalnum()  # type: ignore[arg-type]
 
 
 def derivation_path(network: str, index: int) -> str | None:
@@ -166,7 +215,9 @@ async def get_or_create_address(
     """
     network = network.strip().lower()
     if network not in SUPPORTED_NETWORKS:
-        raise ValidationError("Unsupported deposit network. Use ton, trc20, bnb or btc.")
+        raise ValidationError(
+            f"Unsupported deposit network. Use one of: {', '.join(SUPPORTED_NETWORKS)}."
+        )
 
     existing = (
         await session.execute(
@@ -177,6 +228,7 @@ async def get_or_create_address(
         )
     ).scalar_one_or_none()
     if existing is not None:
+        await refresh_record(session, existing, advertiser)
         return existing
 
     index = advertiser.hd_wallet_index
@@ -196,6 +248,69 @@ async def get_or_create_address(
         advertiser.id, network, index,
     )
     return record
+
+
+def _refresh_fields(record: WalletAddress, advertiser: Advertiser) -> bool:
+    """Bring a stored row in line with the *current* settings. True if changed.
+
+    The row is only a cache, so it must never override the configuration: when
+    TON_DEPOSIT_ADDRESS / XPUB_* change, the next read (or the startup sync)
+    updates the stored address, and old-format TON memos (e.g. ``AK000001``)
+    are replaced by the current 27-character memo.
+    """
+    changed = False
+    index = advertiser.hd_wallet_index
+    try:
+        expected = derive_address(record.network, index)
+    except ConfigurationError:
+        # Network switched off: keep what we have instead of breaking the page.
+        return False
+    if record.address != expected:
+        record.address = expected
+        record.derivation_path = derivation_path(record.network, index)
+        record.derivation_index = index if record.network != "ton" else None
+        changed = True
+    if record.network == "ton" and not is_current_memo_format(record.memo):
+        record.memo = memo_for_advertiser(advertiser)
+        changed = True
+    return changed
+
+
+async def refresh_record(
+    session: AsyncSession, record: WalletAddress, advertiser: Advertiser
+) -> bool:
+    if not _refresh_fields(record, advertiser):
+        return False
+    await session.commit()
+    await session.refresh(record)
+    logger.info(
+        "wallet.address_refreshed advertiser=%s network=%s", advertiser.id, record.network
+    )
+    return True
+
+
+async def sync_all_addresses(
+    session: AsyncSession, networks: tuple[str, ...] | None = None
+) -> int:
+    """Refresh every stored deposit address after a settings change.
+
+    Run at startup (all networks) and by the TON watcher (TON only), so a new
+    ``TON_DEPOSIT_ADDRESS`` / ``XPUB_*`` is picked up without a migration or a
+    manual reset, even for accounts that have not opened their deposit page.
+    """
+    stmt = select(WalletAddress, Advertiser).join(
+        Advertiser, Advertiser.id == WalletAddress.advertiser_id
+    )
+    if networks:
+        stmt = stmt.where(WalletAddress.network.in_(networks))
+    changed = 0
+    for record, advertiser in (await session.execute(stmt)).all():
+        if _refresh_fields(record, advertiser):
+            changed += 1
+    if changed:
+        await session.commit()
+        logger.warning("wallet.addresses_synced changed=%s", changed)
+    return changed
 
 
 def _qr_payload(network: str, address: str, memo: str | None) -> str:
@@ -233,7 +348,7 @@ async def build_deposit_address_response(
     return DepositAddressResponse(
         network=network,  # type: ignore[arg-type]
         asset="BTC" if network == "btc" else "USDT",
-        label=NETWORK_LABELS[network],
+        label=NETWORK_LABELS.get(network, network.upper()),
         address=record.address,
         memo=record.memo,
         memo_required=network == "ton",
@@ -246,7 +361,9 @@ async def build_deposit_address_response(
             else None
         ),
         confirmations_required=confirmations,
-        warning=NETWORK_WARNINGS[network],
+        warning=NETWORK_WARNINGS.get(
+            network, f"Send only the supported asset on the {network.upper()} network."
+        ),
     )
 
 

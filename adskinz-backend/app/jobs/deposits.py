@@ -578,6 +578,7 @@ async def ton_webhook_trigger() -> dict:
     now = datetime.now(UTC)
 
     async with session_scope() as session:
+        await wallet_service.sync_all_addresses(session, ("ton",))
         addresses = (
             (await session.execute(select(WalletAddress).where(WalletAddress.network == "ton")))
             .scalars()
@@ -619,6 +620,8 @@ async def deposit_watcher() -> dict:
     now = datetime.now(UTC)
 
     async with session_scope() as session:
+        # A changed TON_DEPOSIT_ADDRESS applies to every stored row right away.
+        await wallet_service.sync_all_addresses(session, ("ton",))
         addresses = (await session.execute(select(WalletAddress))).scalars().all()
         summary["wallet_addresses"] = len(addresses)
         by_network: dict[str, list[WalletAddress]] = {"ton": [], "trc20": [], "bnb": [], "btc": []}

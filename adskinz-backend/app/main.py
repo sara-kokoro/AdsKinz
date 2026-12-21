@@ -79,6 +79,17 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
     await init_redis()
 
+    # Deposit addresses follow the current settings (TON_DEPOSIT_ADDRESS, XPUB_*):
+    # refresh the stored rows at every start, no migration needed.
+    try:
+        from app.database import session_scope
+        from app.services import wallet_service
+
+        async with session_scope() as sync_session:
+            await wallet_service.sync_all_addresses(sync_session)
+    except Exception:  # noqa: BLE001 - never block startup on this
+        logger.exception("adskinz.address_sync_failed")
+
     scheduler_started = False
     if settings.ENABLE_SCHEDULER:
         try:

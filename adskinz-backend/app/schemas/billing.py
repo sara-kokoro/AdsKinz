@@ -11,7 +11,9 @@ from pydantic import Field
 from app.config import settings
 from app.schemas.common import APIModel
 
-Network = Literal["ton", "trc20", "bnb", "btc"]
+# A plain string: the list of valid networks lives in wallet_service.SUPPORTED_NETWORKS,
+# so adding a coin never requires touching this type.
+Network = str
 
 
 class DepositAddressResponse(APIModel):

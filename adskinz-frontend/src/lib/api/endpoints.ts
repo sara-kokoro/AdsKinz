@@ -107,6 +107,7 @@ export const api = {
     ledger: () => apiFetch<LedgerList>("/wallet/ledger"),
     deposits: () => apiFetch<DepositList>("/billing/deposits"),
     withdrawals: () => apiFetch<WithdrawalList>("/publisher/withdrawals"),
+    depositNetworks: () => apiFetch<{ items: { id: string; label: string; asset: string }[] }>("/billing/deposit-networks"),
     depositAddress: (network: string) => apiFetch<DepositAddress>(`/billing/deposit-address?network=${network}`),
     // Retraits : USDT sur TON ("UQ…") ou BEP20 / BNB Smart Chain ("0x…").
     withdraw: (b: { amount: number; address: string; network: "ton" | "bnb"; memo?: string }) =>

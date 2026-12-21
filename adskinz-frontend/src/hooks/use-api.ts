@@ -23,7 +23,8 @@ export const q = {
   miniapp: (id: string) => queryOptions({ queryKey: ["miniapp", id], queryFn: () => api.miniapps.get(id) }),
   notifications: queryOptions({ queryKey: ["notifications"], queryFn: api.account.notifications }),
   referrals: (mode: Mode) => queryOptions({ queryKey: ["referrals", mode], queryFn: () => api.account.referrals(mode) }),
-  depositAddress: (n: string) => queryOptions({ queryKey: ["deposit-address", n], queryFn: () => api.wallet.depositAddress(n), staleTime: 60_000 }),
+  depositNetworks: queryOptions({ queryKey: ["deposit-networks"], queryFn: api.wallet.depositNetworks, staleTime: 60_000 }),
+  depositAddress: (n: string) => queryOptions({ queryKey: ["deposit-address", n], queryFn: () => api.wallet.depositAddress(n), staleTime: 0 }),
 };
 
 /** Mutation that shows the translated error toast and invalidates the given keys on success. */
