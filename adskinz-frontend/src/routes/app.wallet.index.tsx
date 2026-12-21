@@ -5,6 +5,7 @@ import { PageHeader, Section, StatCard, btnGhost, btnPrimary } from "@/component
 import { Q, Empty } from "@/components/app/Q";
 import { Ledger } from "@/components/app/Ledger";
 import { fmtUsd } from "@/lib/format";
+import { t } from "@/i18n";
 
 export const Route = createFileRoute("/app/wallet/")({ component: WalletPage });
 
@@ -13,27 +14,27 @@ function WalletPage() {
   const l = useQuery(q.ledger);
   return (
     <div className="mx-auto max-w-3xl">
-      <PageHeader title="Portefeuille" />
+      <PageHeader title={t("wallet.wallet")} />
       <Q q={w}>{(d) => (
         <>
           <div className="mb-4 rounded-3xl gradient-brand p-5 text-primary-foreground">
-            <p className="text-[12px] uppercase tracking-wider opacity-80">Solde total</p>
+            <p className="text-[12px] uppercase tracking-wider opacity-80">{t("landing.walletBalance")}</p>
             <p className="num font-display text-[32px] font-bold">{fmtUsd(d.total)}</p>
           </div>
           <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <StatCard label="Déposé" value={fmtUsd(d.deposited)} />
-            <StatCard label="Gagné" value={fmtUsd(d.earned)} />
-            <StatCard label="En attente" value={fmtUsd(d.held)} />
-            <StatCard label="Retirable" value={fmtUsd(d.withdrawable)} />
+            <StatCard label={t("landing.walletDeposit")} value={fmtUsd(d.deposited)} />
+            <StatCard label={t("landing.walletEarn")} value={fmtUsd(d.earned)} />
+            <StatCard label={t("status.awaiting_confirmation")} value={fmtUsd(d.held)} />
+            <StatCard label={t("wallet.withdrawable2")} value={fmtUsd(d.withdrawable)} />
           </div>
         </>
       )}</Q>
       <div className="mb-6 grid grid-cols-2 gap-2">
-        <Link to="/app/wallet/recharger" className={btnPrimary}>Recharger</Link>
-        <Link to="/app/wallet/retirer" className={btnGhost}>Retirer</Link>
+        <Link to="/app/wallet/recharger" className={btnPrimary}>{t("dash.topUp")}</Link>
+        <Link to="/app/wallet/retirer" className={btnGhost}>{t("landing.walletWithdraw")}</Link>
       </div>
-      <Section title="Derniers mouvements" action={<Link to="/app/wallet/historique">Tout voir</Link>}>
-        <Q q={l} empty={<Empty text="Aucun mouvement." />}>{(res) => <Ledger entries={res.items.slice(0, 6)} />}</Q>
+      <Section title={t("wallet.latestActivity")} action={<Link to="/app/wallet/historique">{t("common.seeAll")}</Link>}>
+        <Q q={l} empty={<Empty text={t("wallet.noActivity")} />}>{(res) => <Ledger entries={res.items.slice(0, 6)} />}</Q>
       </Section>
     </div>
   );

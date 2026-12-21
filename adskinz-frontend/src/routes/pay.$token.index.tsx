@@ -4,6 +4,7 @@ import { seo } from "@/components/public/PublicShell";
 import { PayRelayCard, useRelayPolling } from "@/components/public/PayRelayCard";
 import { btnGhost, btnPrimary } from "@/components/app/PageHeader";
 import { initRelayPayment, JKPAY_URL, RelayError } from "@/lib/pay-relay";
+import { t } from "@/i18n";
 
 export const Route = createFileRoute("/pay/$token/")({
   head: () => seo("Paiement sécurisé — AdsKinz", "Redirection vers ton paiement Mobile Money."),
@@ -27,7 +28,7 @@ function PayRelay() {
       // Déjà initié (rechargement de la page) : on suit simplement le statut.
       setStep("waiting");
     } catch (e) {
-      setErrorMessage(e instanceof RelayError ? e.message : "Une erreur est survenue.");
+      setErrorMessage(e instanceof RelayError ? e.message : t("pay.somethingWentWrong"));
       setStep("error");
     }
   }, [token]);
@@ -41,29 +42,29 @@ function PayRelay() {
   const polled = useRelayPolling(token, step === "waiting");
 
   if (step === "init") {
-    return <PayRelayCard phase="loading" title="Redirection en cours…" description="Ne ferme pas cette page, tu vas être redirigé vers le paiement." />;
+    return <PayRelayCard phase="loading" title={t("pay.redirecting")} description={t("pay.donTCloseThis")} />;
   }
   if (step === "error" || polled.phase === "error") {
     return (
-      <PayRelayCard phase="error" title="Paiement impossible" description={errorMessage || polled.message}>
-        {step === "error" && <button onClick={start} className={btnPrimary}>Réessayer</button>}
-        <a href={JKPAY_URL} className={btnGhost}>Retour à JessiKaPay</a>
+      <PayRelayCard phase="error" title={t("pay.paymentUnavailable")} description={errorMessage || polled.message}>
+        {step === "error" && <button onClick={start} className={btnPrimary}>{t("common.retry")}</button>}
+        <a href={JKPAY_URL} className={btnGhost}>{t("pay.backToJessikapay")}</a>
       </PayRelayCard>
     );
   }
   if (polled.phase === "success") {
     return (
-      <PayRelayCard phase="success" title="Paiement confirmé" description="Ton dépôt a bien été reçu. Tu peux retourner sur JessiKaPay.">
-        <a href={JKPAY_URL} className={btnPrimary}>Retour à JessiKaPay</a>
+      <PayRelayCard phase="success" title={t("pay.paymentConfirmed")} description={t("pay.yourDepositWasReceived")}>
+        <a href={JKPAY_URL} className={btnPrimary}>{t("pay.backToJessikapay")}</a>
       </PayRelayCard>
     );
   }
   if (polled.phase === "failed") {
     return (
-      <PayRelayCard phase="failed" title="Paiement échoué" description="Le paiement n'a pas abouti. Aucun montant n'a été crédité.">
-        <a href={JKPAY_URL} className={btnPrimary}>Retour à JessiKaPay</a>
+      <PayRelayCard phase="failed" title={t("pay.paymentFailed")} description={t("pay.thePaymentDidnT")}>
+        <a href={JKPAY_URL} className={btnPrimary}>{t("pay.backToJessikapay")}</a>
       </PayRelayCard>
     );
   }
-  return <PayRelayCard phase="pending" title="En attente du paiement" description="Valide la transaction sur ton téléphone. Cette page se met à jour toute seule." />;
+  return <PayRelayCard phase="pending" title={t("pay.waitingForPayment")} description={t("pay.approveTheTransactionOn")} />;
 }

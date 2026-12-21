@@ -1,3 +1,4 @@
+import { t } from "@/i18n";
 // Relais de dépôts Mobile Money (pay.adskinz.me/pay/{token}).
 // Le token est signé par JessiKaPay : le montant et les chemins de webhook
 // viennent uniquement de lui, jamais de cette page.
@@ -27,7 +28,7 @@ async function relayFetch<T>(path: string, init?: RequestInit): Promise<T> {
       headers: { "Content-Type": "application/json" },
     });
   } catch {
-    throw new RelayError("Connexion impossible. Vérifie ta connexion et réessaie.", 0);
+    throw new RelayError(t("pay.cantConnect"), 0);
   }
   const body = (await res.json().catch(() => null)) as Record<string, unknown> | null;
   if (!res.ok) {
@@ -38,8 +39,8 @@ async function relayFetch<T>(path: string, init?: RequestInit): Promise<T> {
         : detail && typeof detail === "object" && typeof (detail as { message?: unknown }).message === "string"
           ? (detail as { message: string }).message
           : res.status === 400
-            ? "Lien de dépôt invalide ou expiré."
-            : "Une erreur est survenue. Réessaie dans un instant.";
+            ? t("pay.invalidLink")
+            : t("pay.tryAgainSoon");
     throw new RelayError(message, res.status);
   }
   return body as T;

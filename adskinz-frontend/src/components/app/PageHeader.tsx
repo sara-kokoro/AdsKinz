@@ -8,7 +8,7 @@ export function PageHeader({ title, subtitle, backTo, action, eyebrow }: { title
     <div className="mb-6 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
       <div className="flex min-w-0 items-center gap-3">
         {backTo && (
-          <Link to={backTo} aria-label="Retour" className="pressable flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-border bg-surface text-muted-foreground">
+          <Link to={backTo} aria-label={t("common.back")} className="pressable flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-border bg-surface text-muted-foreground">
             <ChevronLeft className="h-5 w-5" />
           </Link>
         )}
@@ -42,7 +42,7 @@ export function ErrorCard({ onRetry, message }: { onRetry: () => void; message?:
   return (
     <div className="rounded-3xl border border-danger/30 bg-danger/10 p-4 text-[13px]">
       <p>{message ?? t("common.loadError")}</p>
-      <button onClick={onRetry} className="pressable mt-2 font-semibold text-primary">Réessayer</button>
+      <button onClick={onRetry} className="pressable mt-2 font-semibold text-primary">{t("common.retry")}</button>
     </div>
   );
 }

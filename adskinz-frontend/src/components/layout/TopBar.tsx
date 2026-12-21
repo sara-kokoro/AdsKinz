@@ -7,6 +7,7 @@ import { useAuth } from "@/lib/auth";
 import { fmtUsd } from "@/lib/format";
 import { useAlerts } from "@/components/app/alerts";
 import { Logo } from "./Logo";
+import { t } from "@/i18n";
 
 export function TopBar({ onSwitch }: { onSwitch: () => void }) {
   const { user, activeMode } = useAuth();
@@ -34,18 +35,18 @@ export function TopBar({ onSwitch }: { onSwitch: () => void }) {
             <span className="truncate">{name}</span>
             {advStats.data?.isPremium && <span className="shrink-0 rounded-md gradient-magenta px-1.5 py-px text-[9px] font-bold text-magenta-foreground">PRO</span>}
           </p>
-          <p className="text-[11px] text-subtle">Ton espace AdsKinz</p>
+          <p className="text-[11px] text-subtle">{t("nav.yourAdskinzSpace")}</p>
         </div>
       </div>
       <div className="flex shrink-0 items-center gap-2">
         <button onClick={onSwitch} className="pressable inline-flex h-10 items-center gap-1.5 rounded-xl border border-border bg-surface px-3 text-[12px] font-semibold text-muted-foreground">
           <span className={`h-2 w-2 rounded-full ${activeMode === "advertiser" ? "bg-primary" : "bg-magenta"}`} />
-          <span className="hidden sm:inline">{activeMode === "advertiser" ? "Annonceur" : "Éditeur"}</span>
+          <span className="hidden sm:inline">{activeMode === "advertiser" ? t("auth.advertiserTitle") : t("auth.publisherTitle")}</span>
           <ChevronDown className="h-3.5 w-3.5 text-subtle" />
         </button>
         <div className="hidden h-10 items-center rounded-xl border border-border bg-surface pl-3 sm:flex">
           <Link to="/app/wallet" className="num text-[13px] font-bold">{hidden ? "$•••" : fmtUsd(wallet.data?.total)}</Link>
-          <button onClick={toggle} aria-label={hidden ? "Afficher le solde" : "Masquer le solde"} className="flex h-10 w-9 items-center justify-center text-subtle">
+          <button onClick={toggle} aria-label={hidden ? t("nav.showBalance") : t("nav.hideBalance")} className="flex h-10 w-9 items-center justify-center text-subtle">
             {hidden ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
           </button>
         </div>

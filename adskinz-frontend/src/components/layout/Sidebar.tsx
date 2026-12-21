@@ -1,6 +1,6 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { ArrowUpRight, LifeBuoy, Sparkles } from "lucide-react";
-import { useT } from "@/i18n";
+import { t, useT } from "@/i18n";
 import { useAuth } from "@/lib/auth";
 import type { Mode } from "@/lib/api/types";
 import { Logo } from "./Logo";
@@ -42,9 +42,9 @@ export function Sidebar({ onWrongMode }: { onWrongMode: (m: Mode, to: string) =>
       </ul>
       <div className="mt-auto rounded-3xl border border-border bg-surface p-4 surface-highlight">
         <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-magenta/15 text-magenta"><Sparkles className="h-4 w-4" /></span>
-        <p className="mt-3 text-[13px] font-bold">Un compte, deux possibilités</p>
-        <p className="mt-1 text-[11px] leading-relaxed text-subtle">Passe en mode {otherMode === "publisher" ? "Éditeur" : "Annonceur"} sans perdre ton solde.</p>
-        <button onClick={() => onWrongMode(otherMode, "/app")} className="mt-3 flex items-center gap-1 text-[12px] font-semibold text-primary">Changer de mode <ArrowUpRight className="h-3.5 w-3.5" /></button>
+        <p className="mt-3 text-[13px] font-bold">{t("nav.oneAccountTwoWays")}</p>
+        <p className="mt-1 text-[11px] leading-relaxed text-subtle">{t("nav.switchModeHint", { mode: otherMode === "publisher" ? t("auth.publisherTitle") : t("auth.advertiserTitle") })}</p>
+        <button onClick={() => onWrongMode(otherMode, "/app")} className="mt-3 flex items-center gap-1 text-[12px] font-semibold text-primary">{t("nav.switchMode")} <ArrowUpRight className="h-3.5 w-3.5" /></button>
       </div>
     </aside>
   );

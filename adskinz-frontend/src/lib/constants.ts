@@ -1,3 +1,5 @@
+import { getLang, t } from "@/i18n";
+
 export const POSTING_BOT = (import.meta.env["VITE_POSTING_BOT"] as string | undefined) || "adskinzbot";
 export const LOGIN_BOT = (import.meta.env["VITE_TELEGRAM_LOGIN_BOT"] as string | undefined) || "adskinz2bot";
 export const SUPPORT_TELEGRAM = (import.meta.env["VITE_SUPPORT_TELEGRAM"] as string | undefined) || "";
@@ -15,88 +17,100 @@ export const LIMITS = {
 
 // Valeur envoyée au backend (en anglais) à gauche, ce qui s'affiche à
 // droite : le backend rejette tout libellé hors de cette liste fermée.
-export const BUTTON_LABELS = [
-  { value: "Open", label: "Ouvrir" },
-  { value: "View", label: "Voir" },
-  { value: "Learn more", label: "En savoir plus" },
-  { value: "Join", label: "Rejoindre" },
-  { value: "Play", label: "Jouer" },
-  { value: "Shop now", label: "Acheter maintenant" },
-  { value: "Download", label: "Télécharger" },
-  { value: "Get started", label: "Commencer" },
-  { value: "Sign up", label: "S'inscrire" },
-  { value: "Try now", label: "Essayer" },
-  { value: "Claim now", label: "Réclamer" },
-  { value: "Watch", label: "Regarder" },
-  { value: "Read more", label: "Lire la suite" },
-  { value: "Subscribe", label: "S'abonner" },
-  { value: "Install", label: "Installer" },
-  { value: "Buy now", label: "Acheter" },
-  { value: "Get offer", label: "Voir l'offre" },
-  { value: "Continue", label: "Continuer" },
-  { value: "Explore", label: "Explorer" },
-  { value: "Discover", label: "Découvrir" },
-  { value: "Register", label: "S'enregistrer" },
-  { value: "Book now", label: "Réserver" },
-  { value: "Order now", label: "Commander" },
-  { value: "Start now", label: "Démarrer" },
-  { value: "Visit", label: "Visiter" },
-  { value: "Connect wallet", label: "Connecter le wallet" },
-  { value: "Claim airdrop", label: "Réclamer l'airdrop" },
-  { value: "Join channel", label: "Rejoindre la chaîne" },
-  { value: "Enter app", label: "Ouvrir l'app" },
-  { value: "Unlock", label: "Débloquer" },
-  { value: "Get bonus", label: "Obtenir le bonus" },
-] as const;
+const BUTTON_SPEC: readonly (readonly [string, string])[] = [
+  ["Open", "Ouvrir"],
+  ["View", "Voir"],
+  ["Learn more", "En savoir plus"],
+  ["Join", "Rejoindre"],
+  ["Play", "Jouer"],
+  ["Shop now", "Acheter maintenant"],
+  ["Download", "Télécharger"],
+  ["Get started", "Commencer"],
+  ["Sign up", "S'inscrire"],
+  ["Try now", "Essayer"],
+  ["Claim now", "Réclamer"],
+  ["Watch", "Regarder"],
+  ["Read more", "Lire la suite"],
+  ["Subscribe", "S'abonner"],
+  ["Install", "Installer"],
+  ["Buy now", "Acheter"],
+  ["Get offer", "Voir l'offre"],
+  ["Continue", "Continuer"],
+  ["Explore", "Explorer"],
+  ["Discover", "Découvrir"],
+  ["Register", "S'enregistrer"],
+  ["Book now", "Réserver"],
+  ["Order now", "Commander"],
+  ["Start now", "Démarrer"],
+  ["Visit", "Visiter"],
+  ["Connect wallet", "Connecter le wallet"],
+  ["Claim airdrop", "Réclamer l'airdrop"],
+  ["Join channel", "Rejoindre la chaîne"],
+  ["Enter app", "Ouvrir l'app"],
+  ["Unlock", "Débloquer"],
+  ["Get bonus", "Obtenir le bonus"],
+];
+export const BUTTON_LABELS = BUTTON_SPEC.map(([value, fr]) => ({
+  value,
+  // Interface française : libellé traduit ; sinon la valeur anglaise elle-même.
+  get label() { return getLang() === "fr" ? fr : value; },
+}));
 
 // Une campagne ne cible qu'UNE langue à la fois côté backend (ou "all" pour
 // toutes) : jamais un tableau. Liste alignée sur AD_LANGUAGES.
+const LANGUAGE_SPEC: readonly (readonly [string, string])[] = [
+  ["fr", "Français"],
+  ["en", "English"],
+  ["ru", "Русский"],
+  ["zh", "中文"],
+  ["es", "Español"],
+  ["pt", "Português"],
+  ["ar", "العربية"],
+  ["hi", "हिन्दी"],
+  ["id", "Bahasa Indonesia"],
+  ["tr", "Türkçe"],
+  ["uk", "Українська"],
+];
 export const LANGUAGES = [
-  { code: "all", label: "Toutes les langues" },
-  { code: "fr", label: "Français" },
-  { code: "en", label: "English" },
-  { code: "ru", label: "Русский" },
-  { code: "zh", label: "中文" },
-  { code: "es", label: "Español" },
-  { code: "pt", label: "Português" },
-  { code: "ar", label: "العربية" },
-  { code: "hi", label: "हिन्दी" },
-  { code: "id", label: "Bahasa Indonesia" },
-  { code: "tr", label: "Türkçe" },
-  { code: "uk", label: "Українська" },
-] as const;
+  { code: "all", get label() { return t("camp.allLanguages"); } },
+  ...LANGUAGE_SPEC.map(([code, label]) => ({ code, label })),
+];
 
 // Une seule catégorie à la fois côté backend (ou aucune = toutes, recommandé
 // pour la portée). Codes alignés exactement sur CHANNEL_CATEGORIES.
-export const CATEGORIES = [
-  { code: "news_media", label: "Actualités" },
-  { code: "entertainment", label: "Divertissement" },
-  { code: "movies_tv", label: "Films et séries" },
-  { code: "music", label: "Musique" },
-  { code: "gaming", label: "Gaming" },
-  { code: "tech", label: "Tech" },
-  { code: "crypto_finance", label: "Crypto / Finance" },
-  { code: "business", label: "Business" },
-  { code: "education", label: "Formation" },
-  { code: "science", label: "Science" },
-  { code: "sports", label: "Sport" },
-  { code: "health_fitness", label: "Santé et forme" },
-  { code: "beauty_fashion", label: "Beauté et mode" },
-  { code: "food", label: "Cuisine" },
-  { code: "travel", label: "Voyage" },
-  { code: "art_design", label: "Art et design" },
-  { code: "photography", label: "Photographie" },
-  { code: "books_literature", label: "Livres et littérature" },
-  { code: "humor_memes", label: "Humour et mèmes" },
-  { code: "lifestyle", label: "Style de vie" },
-  { code: "family_kids", label: "Famille et enfants" },
-  { code: "spirituality", label: "Spiritualité" },
-  { code: "politics", label: "Politique" },
-  { code: "automotive", label: "Automobile" },
-  { code: "real_estate", label: "Immobilier" },
-  { code: "adult", label: "Adulte" },
-  { code: "other", label: "Autre" },
-] as const;
+const CATEGORY_SPEC: readonly (readonly [string, string, string])[] = [
+  ["news_media", "Actualités", "News & media"],
+  ["entertainment", "Divertissement", "Entertainment"],
+  ["movies_tv", "Films et séries", "Movies & TV"],
+  ["music", "Musique", "Music"],
+  ["gaming", "Gaming", "Gaming"],
+  ["tech", "Tech", "Tech"],
+  ["crypto_finance", "Crypto / Finance", "Crypto / Finance"],
+  ["business", "Business", "Business"],
+  ["education", "Formation", "Education"],
+  ["science", "Science", "Science"],
+  ["sports", "Sport", "Sports"],
+  ["health_fitness", "Santé et forme", "Health & fitness"],
+  ["beauty_fashion", "Beauté et mode", "Beauty & fashion"],
+  ["food", "Cuisine", "Food"],
+  ["travel", "Voyage", "Travel"],
+  ["art_design", "Art et design", "Art & design"],
+  ["photography", "Photographie", "Photography"],
+  ["books_literature", "Livres et littérature", "Books & literature"],
+  ["humor_memes", "Humour et mèmes", "Humor & memes"],
+  ["lifestyle", "Style de vie", "Lifestyle"],
+  ["family_kids", "Famille et enfants", "Family & kids"],
+  ["spirituality", "Spiritualité", "Spirituality"],
+  ["politics", "Politique", "Politics"],
+  ["automotive", "Automobile", "Automotive"],
+  ["real_estate", "Immobilier", "Real estate"],
+  ["adult", "Adulte", "Adult"],
+  ["other", "Autre", "Other"],
+];
+export const CATEGORIES = CATEGORY_SPEC.map(([code, fr, en]) => ({
+  code,
+  get label() { return getLang() === "fr" ? fr : en; },
+}));
 
 export const CRYPTO_NETWORKS = [
   { id: "ton", label: "USDT · TON", asset: "USDT", min: 5 },

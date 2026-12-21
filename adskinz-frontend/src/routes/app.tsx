@@ -13,6 +13,7 @@ import type { Mode } from "@/lib/api/types";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { errorMessage } from "@/lib/errors";
+import { t } from "@/i18n";
 
 export const Route = createFileRoute("/app")({
   ssr: false,
@@ -52,7 +53,7 @@ function AppShell() {
   }, []);
 
   if (status !== "authenticated") {
-    return <div className="flex min-h-screen items-center justify-center bg-background text-subtle">Chargement…</div>;
+    return <div className="flex min-h-screen items-center justify-center bg-background text-subtle">{t("common.loading")}</div>;
   }
 
   const wrongMode = (m: Mode, to: string) => setSheet({ open: true, reason: m, to });
@@ -79,9 +80,9 @@ function AppShell() {
           <TopBar onSwitch={() => setSheet({ open: true })} />
         </div>
         <div className="mx-auto max-w-[1440px] space-y-2 px-4 pt-3 lg:px-8">
-          {!online && <Banner text="Tu es hors ligne." critical />}
-          {lowBalance && !dismissed.includes("low") && <Banner text="Ton solde est bas." action={{ label: "Recharger", to: "/app/wallet/recharger" }} onClose={() => setDismissed([...dismissed, "low"])} />}
-          {suspended && !dismissed.includes("chan") && <Banner text="Une de tes chaînes ne reçoit plus d'annonces." action={{ label: "Voir", to: "/app/gere" }} onClose={() => setDismissed([...dismissed, "chan"])} />}
+          {!online && <Banner text={t("nav.youReOffline")} critical />}
+          {lowBalance && !dismissed.includes("low") && <Banner text={t("nav.yourBalanceIsLow")} action={{ label: t("dash.topUp"), to: "/app/wallet/recharger" }} onClose={() => setDismissed([...dismissed, "low"])} />}
+          {suspended && !dismissed.includes("chan") && <Banner text={t("nav.oneOfYourChannels")} action={{ label: t("nav.view"), to: "/app/gere" }} onClose={() => setDismissed([...dismissed, "chan"])} />}
         </div>
         <main className="mx-auto w-full max-w-[1440px] px-4 pt-5 pb-32 lg:px-8 lg:pb-12"><Outlet /></main>
       </div>
@@ -89,14 +90,14 @@ function AppShell() {
       <AssistanceButton />
       {sheet.open && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-background/70 p-4 sm:items-center" onClick={() => setSheet({ open: false })}>
-          <div className="w-full max-w-sm rounded-3xl border border-border bg-surface p-5" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Basculer de mode">
-            <h2 className="flex items-center gap-2 font-display text-[18px] font-bold"><Repeat className="h-4 w-4 text-primary" />Basculer de mode</h2>
-            {sheet.reason && <p className="mt-2 text-[13px] text-muted-foreground">Cette section est pour les {sheet.reason === "publisher" ? "éditeurs" : "annonceurs"}. Passer en mode {sheet.reason === "publisher" ? "Éditeur" : "Annonceur"} ?</p>}
-            <p className="mt-2 text-[13px] text-subtle">Ton solde et tes données restent les mêmes.</p>
+          <div className="w-full max-w-sm rounded-3xl border border-border bg-surface p-5" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={t("nav.switchMode2")}>
+            <h2 className="flex items-center gap-2 font-display text-[18px] font-bold"><Repeat className="h-4 w-4 text-primary" />{t("nav.switchMode2")}</h2>
+            {sheet.reason && <p className="mt-2 text-[13px] text-muted-foreground">{t("nav.sectionFor", { who: sheet.reason === "publisher" ? t("nav.publishersPl") : t("nav.advertisersPl"), mode: sheet.reason === "publisher" ? t("auth.publisherTitle") : t("auth.advertiserTitle") })}</p>}
+            <p className="mt-2 text-[13px] text-subtle">{t("nav.yourBalanceAndData")}</p>
             <div className="mt-4 space-y-2">
               {(["advertiser", "publisher"] as const).map((m) => (
                 <button key={m} disabled={busy} onClick={() => pick(m)} className={`${m === activeMode ? btnPrimary : btnGhost} w-full justify-between`}>
-                  {m === "advertiser" ? "Annonceur" : "Éditeur"}
+                  {m === "advertiser" ? t("auth.advertiserTitle") : t("auth.publisherTitle")}
                   {m === activeMode && <Check className="h-4 w-4" />}
                 </button>
               ))}
@@ -115,7 +116,7 @@ function Banner({ text, action, onClose, critical }: { text: string; action?: { 
       {critical && <WifiOff className="h-4 w-4 shrink-0 text-warning" />}
       <span className="min-w-0 flex-1">{text}</span>
       {action && <Link to={action.to} className="shrink-0 font-semibold text-primary">{action.label}</Link>}
-      {onClose && <button onClick={onClose} aria-label="Fermer" className="shrink-0 text-subtle">×</button>}
+      {onClose && <button onClick={onClose} aria-label={t("common.close")} className="shrink-0 text-subtle">×</button>}
     </div>
   );
 }

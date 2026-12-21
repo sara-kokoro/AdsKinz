@@ -11,7 +11,7 @@ import type { Mode } from "@/lib/api/types";
 import { useAuth } from "@/lib/auth";
 import { errorMessage } from "@/lib/errors";
 import { parseLoginSearch } from "@/lib/search";
-import { useT } from "@/i18n";
+import { t, useT } from "@/i18n";
 
 export const Route = createFileRoute("/login")({
   validateSearch: parseLoginSearch,
@@ -49,7 +49,7 @@ function Login() {
         await startSession(await api.auth.login({ email: f.email, password: f.password }));
         navigate({ to: (search.redirect ?? "/app") as string });
       } else {
-        const body = { email: f.email, password: f.password, password_confirm: f.confirm, display_name: f.name || f.email.split("@")[0] || "Moi", role };
+        const body = { email: f.email, password: f.password, password_confirm: f.confirm, display_name: f.name || f.email.split("@")[0] || t("auth.me"), role };
         await api.auth.register(search.ref ? { ...body, referral_code: search.ref } : body);
         navigate({ to: "/verify-email", search: { email: f.email } });
       }

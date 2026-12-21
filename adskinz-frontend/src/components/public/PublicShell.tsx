@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { ArrowUpRight, Menu, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Logo } from "@/components/layout/Logo";
-import { useT } from "@/i18n";
+import { t, useT } from "@/i18n";
 
 const NAV_ITEMS = [
   { href: "/#fonctionnement", key: "landing.navHow" },
@@ -37,8 +37,8 @@ export function PublicShell({ children }: { children: ReactNode }) {
     <div className="min-h-screen overflow-clip bg-background text-foreground">
       <header className={`sticky top-0 z-50 border-b transition-all duration-300 ${scrolled || open ? "border-border bg-background/90 shadow-xl shadow-background/30 backdrop-blur-2xl" : "border-transparent bg-background/60 backdrop-blur-xl"}`}>
         <div className="mx-auto flex h-[76px] max-w-7xl items-center justify-between gap-4 px-5 lg:px-8">
-          <a href="/#" aria-label="AdsKinz — Accueil" className="pressable shrink-0"><Logo size={34} /></a>
-          <nav aria-label="Navigation principale" className="hidden items-center gap-1 rounded-2xl border border-border/70 bg-surface/60 p-1.5 lg:flex">
+          <a href="/#" aria-label={t("ui.adskinzHome")} className="pressable shrink-0"><Logo size={34} /></a>
+          <nav aria-label={t("ui.mainNavigation")} className="hidden items-center gap-1 rounded-2xl border border-border/70 bg-surface/60 p-1.5 lg:flex">
             {NAV_ITEMS.map((item) => (
               <a key={item.href} href={item.href} className="pressable rounded-xl px-3.5 py-2 text-[12px] font-semibold text-muted-foreground transition-colors hover:bg-surface-hover hover:text-foreground">
                 {t(item.key)}
@@ -46,7 +46,7 @@ export function PublicShell({ children }: { children: ReactNode }) {
             ))}
           </nav>
           <div className="flex items-center gap-2">
-            <button onClick={() => setLang(lang === "fr" ? "en" : "fr")} aria-label={lang === "fr" ? "Switch to English" : "Passer en français"} className="pressable hidden h-10 rounded-xl border border-border bg-surface px-3 text-[11px] font-bold uppercase text-muted-foreground sm:block">
+            <button onClick={() => setLang(lang === "fr" ? "en" : "fr")} aria-label={lang === "fr" ? "Switch to English" : t("ui.switchToFrench")} className="pressable hidden h-10 rounded-xl border border-border bg-surface px-3 text-[11px] font-bold uppercase text-muted-foreground sm:block">
               {lang === "fr" ? "EN" : "FR"}
             </button>
             <Link to="/login" className="pressable hidden h-10 items-center rounded-xl px-3 text-[12px] font-semibold text-muted-foreground hover:text-foreground md:inline-flex">{t("landing.login")}</Link>
@@ -61,7 +61,7 @@ export function PublicShell({ children }: { children: ReactNode }) {
         <div className="absolute inset-x-0 bottom-0 h-px bg-border/40"><div className="h-full gradient-brand transition-[width] duration-150" style={{ width: `${progress}%` }} /></div>
         {open && (
           <div className="border-t border-border bg-background/95 px-5 pb-5 pt-3 backdrop-blur-2xl lg:hidden">
-            <nav className="mx-auto grid max-w-7xl gap-1" aria-label="Navigation mobile">
+            <nav className="mx-auto grid max-w-7xl gap-1" aria-label={t("ui.mobileNavigation")}>
               {NAV_ITEMS.map((item, index) => (
                 <a key={item.href} href={item.href} onClick={() => setOpen(false)} className="flex items-center justify-between rounded-2xl px-3 py-3 text-[15px] font-semibold text-muted-foreground hover:bg-surface hover:text-foreground">
                   <span>{t(item.key)}</span><span className="num text-[10px] text-subtle">0{index + 1}</span>
