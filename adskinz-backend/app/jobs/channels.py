@@ -13,7 +13,7 @@ from app.core.enums import ChannelStatus
 from app.database import session_scope
 from app.models.placements import Channel
 from app.redis_client import cache_delete_pattern, get_redis
-from app.services import email_service, upload_service
+from app.services import channel_admin_service, email_service, upload_service
 
 logger = logging.getLogger(__name__)
 
@@ -71,9 +71,13 @@ def _apply_subscriber_count(channel: Channel, count: int, now: datetime) -> bool
     return True
 
 
-async def refresh_channel_subscribers() -> dict:
+async def _refresh_channels(daily: bool) -> dict:
     """Re-read the live subscriber count from Telegram for every visible
     channel — the count is never left to the publisher's own declaration.
+
+    ``daily=True`` (00:00 UTC) refreshes every count. ``daily=False`` only heals
+    what failed at submission time (chat not resolved, logo missing) and never
+    touches the counts of channels that are already fine.
 
     Also self-heals two things that can fail at submission time (a
     transient Telegram error, a flood-control hiccup): a channel whose chat
@@ -116,6 +120,8 @@ async def refresh_channel_subscribers() -> dict:
             .scalars()
             .all()
         )
+        if not daily:
+            channels = [c for c in channels if c.telegram_chat_id is None or not c.logo_url]
         summary["channels_checked"] = len(channels)
 
         for channel in channels:
@@ -145,7 +151,7 @@ async def refresh_channel_subscribers() -> dict:
                     channel.bot_admin_last_checked_at = now
                 except Exception:  # noqa: BLE001 - a bot-status miss must not break the refresh
                     pass
-            else:
+            elif daily:
                 count, error = await get_member_count(channel.telegram_chat_id)
                 if count is None:
                     # The lightweight call failed (flood control, transient
@@ -183,6 +189,16 @@ async def refresh_channel_subscribers() -> dict:
                     pass
 
     return summary
+
+
+async def refresh_channel_subscribers() -> dict:
+    """Tous les jours à 00:00 UTC : met à jour le nombre d'abonnés de chaque chaîne."""
+    return await _refresh_channels(daily=True)
+
+
+async def heal_channel_data() -> dict:
+    """Toutes les 5 minutes : rattrape seulement ce qui a échoué à l'ajout (chat non résolu, logo manquant)."""
+    return await _refresh_channels(daily=False)
 
 
 async def channel_trust_expiry() -> dict:
@@ -225,6 +241,7 @@ async def bot_admin_check() -> dict:
         "publisher_notifications": 0,
     }
     notices: list[tuple[str, str, str]] = []
+    admin_notices: list[tuple[str, str, str]] = []
 
     async with session_scope() as session:
         channels = (
@@ -256,6 +273,11 @@ async def bot_admin_check() -> dict:
                 channel.bot_admin_verified = True
                 await _clear_admin_failures(str(channel.id))
                 summary["verified"] += 1
+                # Le bot est bien admin : on vérifie aussi le compte déclaré par l'éditeur.
+                reason = await channel_admin_service.enforce(channel)
+                if reason:
+                    summary["suspended"] += 1
+                    admin_notices.append((channel.publisher.email, channel.name, reason))
                 continue
 
             channel.bot_admin_verified = False
@@ -286,7 +308,14 @@ async def bot_admin_check() -> dict:
         )
         summary["publisher_notifications"] += int(sent)
 
-    if summary["failed"]:
+    for email, channel_name, reason in admin_notices:
+        await email_service.send_email(
+            email,
+            "AdsKinz — channel suspended",
+            f'Your channel "{channel_name}" was suspended. {reason}',
+        )
+
+    if summary["failed"] or admin_notices:
         await cache_delete_pattern("adsel:*")
     return summary
 

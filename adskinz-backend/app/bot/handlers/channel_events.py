@@ -11,8 +11,9 @@ from sqlalchemy import func, or_, select
 
 from app.core.enums import ChannelStatus
 from app.database import session_scope
+from app.models.accounts import Publisher
 from app.models.placements import Channel
-from app.services import moderation_service
+from app.services import channel_admin_service, email_service, moderation_service
 
 router = Router(name="channel_events")
 
@@ -74,6 +75,17 @@ async def on_my_chat_member(event: ChatMemberUpdated) -> None:
             channel.telegram_chat_id = event.chat.id
             if event.chat.username:
                 channel.telegram_username = f"@{event.chat.username}"
+            # Le bot vient d'être ajouté : on vérifie tout de suite le compte admin déclaré.
+            reason = await channel_admin_service.enforce(channel)
+            if reason:
+                publisher = await session.get(Publisher, channel.publisher_id)
+                await session.commit()
+                if publisher:
+                    await email_service.send_email(
+                        publisher.email,
+                        "AdsKinz — channel suspended",
+                        f'Your channel "{channel.name}" was suspended. {reason}',
+                    )
             return
 
         channel.bot_admin_verified = False

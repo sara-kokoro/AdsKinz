@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import logging
 import re
+import statistics
 import uuid
 from collections import defaultdict
 from datetime import UTC, datetime, timedelta
@@ -438,6 +439,192 @@ async def scan_view_bursts(session: AsyncSession) -> int:
                 "typical_delta": round(avg_prior, 1),
                 "polled_at": latest.polled_at.isoformat(),
             },
+        )
+        flagged += 1
+    return flagged
+
+
+# --------------------------------------------------------------------------- #
+# Fake-view profile detector
+# --------------------------------------------------------------------------- #
+# Combine several *independent* weak signals about how a channel's ad posts
+# collect views. Any one of them can happen organically; two together almost
+# never do. The detector only records an anomaly for an admin to review — it
+# never suspends, never withholds money by itself.
+FAKE_VIEW_WINDOW_HOURS = 72  # shape analysis uses the 15-minute snapshots of recent posts
+FAKE_VIEW_SHAPE_MIN_AGE_HOURS = 12
+FAKE_VIEW_SHAPE_MIN_VIEWS = 150
+FAKE_VIEW_SHAPE_MIN_SNAPSHOTS = 12
+FAKE_VIEW_EARLY_HOURS = 2
+FAKE_VIEW_EARLY_SHARE_MAX = 0.10  # < 10 % of a post's views in its first 2 h is "late delivery"
+FAKE_VIEW_DRIP_CV_MAX = 0.35  # near-constant interval deltas = drip-feed from a panel
+FAKE_VIEW_REACH_WINDOW_DAYS = 7
+FAKE_VIEW_REACH_MIN_POSTS = 3
+FAKE_VIEW_REACH_MEDIAN_MIN = 1.0  # median post reaches more views than the channel has subscribers
+FAKE_VIEW_LOCKSTEP_MIN_POSTS = 4
+FAKE_VIEW_LOCKSTEP_SPREAD_MAX = 0.06  # all totals within 6 % of each other
+FAKE_VIEW_ROUND_MIN_POSTS = 3  # …or at least 3 totals that are exact multiples of 100
+FAKE_VIEW_MIN_TOTAL = 200
+_W_FAKE_SHAPE = Decimal("0.30")
+_W_FAKE_REACH = Decimal("0.40")
+_W_FAKE_LOCKSTEP = Decimal("0.30")
+FAKE_VIEW_FLAG_SCORE = Decimal("0.55")  # needs at least two different signals
+
+
+def _post_delivery_shape(rows: list[ViewSnapshot], posted_at: datetime, now: datetime) -> dict | None:
+    """Describe how one post's cumulative views arrived; ``None`` if the data is too thin to judge."""
+    if len(rows) < FAKE_VIEW_SHAPE_MIN_SNAPSHOTS:
+        return None
+    age_hours = (now - posted_at).total_seconds() / 3600
+    total = rows[-1].view_count_cumulative
+    if age_hours < FAKE_VIEW_SHAPE_MIN_AGE_HOURS or total < FAKE_VIEW_SHAPE_MIN_VIEWS:
+        return None
+
+    early_cutoff = posted_at + timedelta(hours=FAKE_VIEW_EARLY_HOURS)
+    early = 0
+    for r in rows:
+        if r.polled_at <= early_cutoff:
+            early = r.view_count_cumulative
+    early_share = early / total if total else 0.0
+
+    window = [r.delta for r in rows if r.polled_at <= posted_at + timedelta(hours=12) and r.delta > 0]
+    cv = None
+    if len(window) >= FAKE_VIEW_SHAPE_MIN_SNAPSHOTS:
+        mean = statistics.fmean(window)
+        cv = statistics.pstdev(window) / mean if mean > 0 else None
+
+    late = early_share < FAKE_VIEW_EARLY_SHARE_MAX
+    drip = cv is not None and cv < FAKE_VIEW_DRIP_CV_MAX
+    return {
+        "total_views": int(total),
+        "early_share": round(early_share, 3),
+        "interval_cv": round(cv, 3) if cv is not None else None,
+        "late_delivery": late,
+        "drip_feed": drip,
+    }
+
+
+async def scan_fake_view_profile(session: AsyncSession) -> int:
+    """Flag channels whose ad views look purchased, from several independent signals.
+
+    1. Delivery shape — organic views are front-loaded and decay; panel views arrive late
+       or as a constant drip (needs the 15-minute view snapshots).
+    2. Implausible reach — the median recent ad post gets more views than the channel has
+       subscribers.
+    3. Lock-step totals — several posts end on (almost) the same view count, or on exact
+       round numbers, as a fixed "package" would.
+    """
+    from app.models.placements import Channel
+
+    now = datetime.now(UTC)
+
+    # ---- signal 1: delivery shape, from snapshots of recent posts ----
+    since = now - timedelta(hours=FAKE_VIEW_WINDOW_HOURS)
+    posts = (
+        await session.execute(
+            select(ScheduledPost.id, ScheduledPost.channel_id, ScheduledPost.posted_at)
+            .where(ScheduledPost.posted_at >= since, ScheduledPost.posted_at.is_not(None))
+        )
+    ).all()
+    post_info = {pid: (cid, at) for pid, cid, at in posts}
+    shape_by_channel: dict[uuid.UUID, list[dict]] = defaultdict(list)
+    if post_info:
+        snaps = (
+            await session.execute(
+                select(ViewSnapshot)
+                .where(ViewSnapshot.scheduled_post_id.in_(list(post_info)))
+                .order_by(ViewSnapshot.scheduled_post_id, ViewSnapshot.polled_at)
+            )
+        ).scalars().all()
+        grouped: dict[uuid.UUID, list[ViewSnapshot]] = defaultdict(list)
+        for snap in snaps:
+            grouped[snap.scheduled_post_id].append(snap)
+        for pid, rows in grouped.items():
+            channel_id, posted_at = post_info[pid]
+            shape = _post_delivery_shape(rows, posted_at, now)
+            if shape is not None:
+                shape["scheduled_post_id"] = str(pid)
+                shape_by_channel[channel_id].append(shape)
+
+    # ---- signals 2 and 3: totals of the last 7 days ----
+    reach_since = now - timedelta(days=FAKE_VIEW_REACH_WINDOW_DAYS)
+    totals_rows = (
+        await session.execute(
+            select(ScheduledPost.channel_id, ScheduledPost.last_view_count)
+            .where(
+                ScheduledPost.posted_at >= reach_since,
+                ScheduledPost.posted_at <= now - timedelta(hours=24),
+                ScheduledPost.last_view_count >= FAKE_VIEW_MIN_TOTAL,
+            )
+        )
+    ).all()
+    totals_by_channel: dict[uuid.UUID, list[int]] = defaultdict(list)
+    for channel_id, total in totals_rows:
+        totals_by_channel[channel_id].append(int(total))
+
+    candidate_ids = set(shape_by_channel) | set(totals_by_channel)
+    if not candidate_ids:
+        return 0
+    channels = {
+        c.id: c
+        for c in (
+            await session.execute(
+                select(Channel).options(lazyload(Channel.publisher)).where(Channel.id.in_(list(candidate_ids)))
+            )
+        ).scalars().all()
+    }
+
+    flagged = 0
+    for channel_id in candidate_ids:
+        channel = channels.get(channel_id)
+        if channel is None:
+            continue
+        score = Decimal("0")
+        reasons: list[str] = []
+        details: dict = {}
+
+        shapes = shape_by_channel.get(channel_id, [])
+        if len(shapes) >= 2:
+            odd = [x for x in shapes if x["late_delivery"] or x["drip_feed"]]
+            if len(odd) / len(shapes) >= 0.5:
+                score += _W_FAKE_SHAPE
+                kinds = sorted({k for x in odd for k, on in (("late delivery", x["late_delivery"]), ("constant drip", x["drip_feed"])) if on})
+                reasons.append(f"{len(odd)}/{len(shapes)} recent posts have an unnatural view-delivery shape ({', '.join(kinds)})")
+                details["delivery_shape"] = shapes
+
+        totals = totals_by_channel.get(channel_id, [])
+        if len(totals) >= FAKE_VIEW_REACH_MIN_POSTS and channel.subscriber_count:
+            median_reach = statistics.median(totals) / channel.subscriber_count
+            if median_reach >= FAKE_VIEW_REACH_MEDIAN_MIN:
+                score += _W_FAKE_REACH
+                reasons.append(
+                    f"the median ad post reaches {median_reach:.2f}x the {channel.subscriber_count} subscribers"
+                )
+                details["median_reach"] = round(median_reach, 3)
+                details["subscribers"] = channel.subscriber_count
+
+        if len(totals) >= FAKE_VIEW_ROUND_MIN_POSTS:
+            round_totals = [t for t in totals if t % 100 == 0]
+            spread = (max(totals) - min(totals)) / max(totals)
+            lockstep = len(totals) >= FAKE_VIEW_LOCKSTEP_MIN_POSTS and spread <= FAKE_VIEW_LOCKSTEP_SPREAD_MAX
+            if lockstep or len(round_totals) >= FAKE_VIEW_ROUND_MIN_POSTS:
+                score += _W_FAKE_LOCKSTEP
+                reasons.append(
+                    "post totals end on near-identical or round numbers "
+                    f"({', '.join(str(t) for t in sorted(totals)[:6])})"
+                )
+                details["post_totals"] = sorted(totals)
+
+        if score < FAKE_VIEW_FLAG_SCORE:
+            continue
+        await record_anomaly(
+            session,
+            kind="channel",
+            subject_id=channel.id,
+            subject_label=channel.name,
+            reason="Possible purchased views: " + "; ".join(reasons),
+            score=min(score, Decimal("0.95")),
+            details=details,
         )
         flagged += 1
     return flagged

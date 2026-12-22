@@ -119,9 +119,9 @@ class Settings(BaseSettings):
     MTPROTO_API_ID: int = 0  # à définir dans les variables d'environnement
     MTPROTO_API_HASH: str = ""  # à définir dans les variables d'environnement
     MTPROTO_SESSION_STRING: str = ""  # à définir dans les variables d'environnement
-    ENABLE_BOT: bool = True  # passe à True une fois BOT_TOKEN renseigné
+    ENABLE_BOT: bool = False  # passe à True une fois BOT_TOKEN renseigné
     ENABLE_MTPROTO: bool = False  # passe à True une fois la session régénérée et renseignée
-    ENABLE_SCHEDULER: bool = True  # passe à True une fois bot/Redis opérationnels
+    ENABLE_SCHEDULER: bool = False  # passe à True une fois bot/Redis opérationnels
 
 # ------------------------------------------------------------------ #
     # OpenRouter (ad copy generation + translations)

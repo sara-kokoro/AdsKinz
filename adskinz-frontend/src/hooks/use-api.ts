@@ -16,7 +16,9 @@ export const q = {
   campaign: (id: string) => queryOptions({ queryKey: ["campaign", id], queryFn: () => api.campaigns.get(id) }),
   advStats: queryOptions({ queryKey: ["advertiser", "stats"], queryFn: api.campaigns.stats }),
   pubStats: queryOptions({ queryKey: ["publisher", "stats"], queryFn: api.channels.publisherStats }),
-  channels: queryOptions({ queryKey: ["channels"], queryFn: api.channels.list, select: (r) => r.items }),
+  // Les chaînes supprimées (archivées) quittent la liste et vivent dans Profil → Archives.
+  channels: queryOptions({ queryKey: ["channels"], queryFn: api.channels.list, select: (r) => r.items.filter((c) => c.status !== "archived") }),
+  archivedChannels: queryOptions({ queryKey: ["channels"], queryFn: api.channels.list, select: (r) => r.items.filter((c) => c.status === "archived") }),
   channel: (id: string) => queryOptions({ queryKey: ["channel", id], queryFn: () => api.channels.get(id) }),
   channelStats: (id: string) => queryOptions({ queryKey: ["channel", id, "stats"], queryFn: () => api.channels.stats(id) }),
   miniapps: queryOptions({ queryKey: ["miniapps"], queryFn: api.miniapps.list, select: (r) => r.items }),

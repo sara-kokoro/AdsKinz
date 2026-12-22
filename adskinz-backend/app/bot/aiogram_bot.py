@@ -181,6 +181,22 @@ async def verify_bot_is_admin(chat_id_or_username: int | str) -> tuple[bool, boo
     )
 
 
+async def get_admin_usernames(chat_id_or_username: int | str) -> tuple[set[str] | None, str | None]:
+    """Pseudos (minuscules, sans @) des administrateurs humains d'un canal.
+
+    Renvoie ``(None, erreur)`` quand Telegram ne peut pas répondre : l'appelant ne
+    doit alors rien conclure (jamais suspendre sur une simple panne réseau).
+    """
+    try:
+        admins = await get_bot().get_chat_administrators(chat_id_or_username)
+    except (TelegramForbiddenError, TelegramBadRequest) as exc:
+        return None, str(exc)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("bot.admin_list_failed chat=%s error=%s", chat_id_or_username, exc)
+        return None, str(exc)
+    return {a.user.username.lower() for a in admins if a.user and a.user.username}, None
+
+
 def _normalise_public_chat(value: str) -> str:
     candidate = (value or "").strip()
     if candidate.startswith("@"):

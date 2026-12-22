@@ -64,6 +64,7 @@ from app.schemas.publisher import (
     validate_preferred_slots,
 )
 from app.services import (
+    channel_admin_service,
     ad_selection_service,
     billing_service,
     channel_category_service,
@@ -474,8 +475,19 @@ async def verify_channel_bot(
         except Exception:  # noqa: BLE001 - a logo refresh failure must not break the bot check
             pass
 
+    # Le bot est admin : on vérifie aussi le compte déclaré par l'éditeur (suspension + motif sinon).
+    suspended_reason = None
+    if channel.bot_admin_verified:
+        suspended_reason = await channel_admin_service.enforce(channel)
+
     await session.commit()
     await session.refresh(channel)
+    if suspended_reason:
+        from app.services import email_service
+
+        await email_service.send_email(
+            publisher.email, "AdsKinz — channel suspended", f'Your channel "{channel.name}" was suspended. {suspended_reason}'
+        )
     return await _channel_response(session, channel)
 
 
@@ -518,6 +530,24 @@ async def resume_channel(
         raise NotFoundError("Channel not found.")
     if channel.status != ChannelStatus.SUSPENDED.value:
         raise BusinessRuleError("Only a suspended channel can be resumed.")
+
+    # On ne réactive que si les conditions de diffusion sont de nouveau réunies.
+    from app.bot.aiogram_bot import verify_bot_is_admin
+
+    target = channel.telegram_chat_id or channel.public_link
+    is_admin, can_post, can_delete, bot_error = await verify_bot_is_admin(target)
+    if bot_error is None and not (is_admin and can_post and can_delete):
+        raise BusinessRuleError(
+            f"Add @{settings.BOT_USERNAME} as an administrator with permission to post and delete "
+            "messages before reactivating this channel."
+        )
+    if bot_error is None:
+        channel.bot_admin_verified = True
+    ok, _ = await channel_admin_service.admin_username_status(channel)
+    if ok is False:
+        raise BusinessRuleError(channel_admin_service.reason_text(channel.admin_username))
+
+    channel.rejection_reason = None
     channel.status = (
         ChannelStatus.ACTIVE.value if channel.approved_at else ChannelStatus.APPROVED_NOT_STARTED.value
     )
@@ -653,6 +683,9 @@ async def start_channel(
     channel = await session.get(Channel, channel_id)
     if channel is None or channel.publisher_id != publisher.id:
         raise NotFoundError("Channel not found.")
+    ok, _ = await channel_admin_service.admin_username_status(channel)
+    if ok is False:
+        raise BusinessRuleError(channel_admin_service.reason_text(channel.admin_username))
     channel = await moderation_service.start_channel(session, channel)
     return await _channel_response(session, channel)
 
@@ -700,6 +733,16 @@ async def update_channel(
             channel.preferred_slots = validate_preferred_slots(payload["preferredSlots"])
         except ValueError as exc:
             raise BusinessRuleError(str(exc)) from exc
+
+    if "adminUsername" in payload:
+        import re as _re
+
+        handle = (payload["adminUsername"] or "").strip()
+        if handle and not handle.startswith("@"):
+            handle = f"@{handle}"
+        if handle and not _re.fullmatch(r"@[A-Za-z0-9_]{4,32}", handle):
+            raise BusinessRuleError("Admin username must be a valid Telegram handle.")
+        channel.admin_username = handle
 
     if "logoUrl" in payload:
         logo_url = (payload["logoUrl"] or "").strip() or None

@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, ChevronRight, Crown, Gift, LogOut, Settings, ShieldCheck, UserRound } from "lucide-react";
+import { Archive, ArrowRight, ChevronRight, Crown, Gift, LogOut, Settings, ShieldCheck, UserRound } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { t, useT } from "@/i18n";
 import { Avatar } from "@/components/app/Avatar";
@@ -18,6 +18,7 @@ const links = [
   { to: "/app/profil/parametres", icon: Settings, title: "set.title", text: "set.subtitleShort", color: "bg-primary/10 text-primary" },
   { to: "/app/profil/securite", icon: ShieldCheck, title: "set.security", text: "set.securityText", color: "bg-success/10 text-success" },
   { to: "/app/profil/parrainage", icon: Gift, title: "set.referral", text: "set.referralText", color: "bg-magenta/10 text-magenta" },
+  { to: "/app/profil/archives", icon: Archive, title: "set.archives", text: "set.archivesText", color: "bg-info/10 text-info" },
   { to: "/app/profil/premium", icon: Crown, title: "set.premium", text: "set.premiumText", color: "bg-warning/10 text-warning" },
 ] as const;
 

@@ -14,10 +14,12 @@ async def fraud_scan() -> dict:
         unbilled_clicks = await fraud_service.scan_unbilled_click_ratio(session)
         ctr_baseline = await fraud_service.scan_channel_ctr_baseline(session)
         view_bursts = await fraud_service.scan_view_bursts(session)
+        fake_views = await fraud_service.scan_fake_view_profile(session)
     return {
         "campaign_ctr_flagged": campaign_ctr,
         "channel_view_spikes_flagged": channel_spikes,
         "unbilled_click_ratio_flagged": unbilled_clicks,
         "channel_ctr_baseline_flagged": ctr_baseline,
         "view_bursts_flagged": view_bursts,
+        "fake_view_profiles_flagged": fake_views,
     }

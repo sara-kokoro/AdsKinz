@@ -4,11 +4,13 @@ import { useQuery } from "@tanstack/react-query";
 import { Activity, BadgeCheck, Check, CircleDollarSign, Eye, Radio, ShieldCheck, Users } from "lucide-react";
 import { api } from "@/lib/api/endpoints";
 import { q, useApiMutation } from "@/hooks/use-api";
-import { PageHeader, Section, StatCard, btnGhost, btnPrimary } from "@/components/app/PageHeader";
+import { PageHeader, Section, StatCard, btnGhost, btnPrimary, inputCls } from "@/components/app/PageHeader";
 import { Q, card } from "@/components/app/Q";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { ChannelLogo } from "@/components/app/ChannelLogo";
 import { ChannelDetailsButton } from "@/components/app/ChannelDetailsSheet";
+import { ChannelScheduleCard } from "@/components/app/ChannelSchedule";
+import { reasonText } from "@/lib/channel-reason";
 import { fmtDate, fmtInt, fmtUsd } from "@/lib/format";
 import { LIMITS, POSTING_BOT, categoryLabel, languageLabel } from "@/lib/constants";
 import { seo } from "@/components/public/PublicShell";
@@ -40,7 +42,7 @@ function Body({ c }: { c: Channel }) {
   return <>
     <div className={`${card} mb-5 flex items-center gap-4`}><ChannelLogo src={c.logoUrl} name={c.title} className="h-16 w-16" textClass="text-[24px]" /><div className="min-w-0"><p className="truncate text-[16px] font-semibold">{c.title}</p><p className="num mt-1 text-[12px] text-subtle">{t("ui.subscribersN", { n: fmtInt(c.subscribers) })}</p>{c.subscribersUpdatedAt && <p className="mt-0.5 text-[11px] text-subtle">{t("cd.subsUpdated")} · {fmtDate(c.subscribersUpdatedAt)}</p>}</div></div>
     {c.status === "suspended" && <div className="mb-4 rounded-3xl border border-danger/30 bg-danger/10 p-4 text-[13px]">{c.suspendReason === "bot_not_admin" ? t("chan.botNotAdmin", { bot: POSTING_BOT }) : t("chan.belowMin", { min: LIMITS.minChannelSubscribers })}</div>}
-    {c.status === "rejected" && <div className="mb-4 rounded-3xl border border-danger/30 bg-danger/10 p-4"><p className="text-[14px] font-semibold text-danger">{t("cd.rejectedTitle")}</p><p className="mt-1 text-[13px] text-muted-foreground">{c.rejectionReason ?? t("cd.noReason")}</p></div>}
+    {(c.status === "rejected" || (c.status === "suspended" && c.rejectionReason)) && <div className="mb-4 rounded-3xl border border-danger/30 bg-danger/10 p-4"><p className="text-[14px] font-semibold text-danger">{c.status === "rejected" ? t("cd.rejectedTitle") : t("cd.suspendedTitle")}</p><p className="mt-1 text-[13px] text-muted-foreground">{reasonText(c.rejectionReason) || t("cd.noReason")}</p></div>}
     <div className={`${card} mb-5 overflow-x-auto`}><div className="flex min-w-[580px] items-center">{timeline.map((label, i) => <div key={label} className="flex flex-1 items-center last:flex-none"><div className="flex flex-col items-center gap-2"><span className={`flex h-8 w-8 items-center justify-center rounded-full border text-[11px] font-bold ${i <= stage ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background text-subtle"}`}>{i < stage ? <Check className="h-4 w-4" /> : i + 1}</span><span className={`whitespace-nowrap text-[10px] ${i <= stage ? "text-foreground" : "text-subtle"}`}>{label}</span></div>{i < timeline.length - 1 && <div className={`mx-2 mb-6 h-0.5 flex-1 ${i < stage ? "bg-primary" : "bg-border"}`} />}</div>)}</div>{c.status === "building_trust" && c.trustEndsAt && <p className="mt-4 text-center text-[12px] text-magenta">{t("chan.trustUntil", { date: fmtDate(c.trustEndsAt) })}</p>}</div>
     {c.status === "pending_moderation" && <p className={`${card} mb-5 text-[13px] text-muted-foreground`}>{t("chan.ourTeamIsReviewing")}</p>}
     <div className="mb-6 space-y-2">
@@ -55,6 +57,8 @@ function Body({ c }: { c: Channel }) {
       <Section title={t("chan.channelAccess")}><div className={card}>{c.botAdminVerified ? <><ShieldCheck className="h-6 w-6 text-success" /><p className="mt-3 text-[14px] font-semibold">@{POSTING_BOT}</p><div className="mt-3 space-y-2 text-[12px] text-muted-foreground"><p className="flex items-center gap-2"><BadgeCheck className="h-4 w-4 text-success" />{t("chan.administrator")}</p><p className="flex items-center gap-2"><BadgeCheck className="h-4 w-4 text-success" />{t("chan.canPostAndDelete")}</p></div></> : <><ShieldCheck className="h-6 w-6 text-warning" /><p className="mt-3 text-[14px] font-semibold">{t("chan.missingPermissions")}</p><p className="mt-2 text-[12px] text-muted-foreground">{t("chan.addBotAdmin", { bot: POSTING_BOT })}</p></>}<button disabled={verify.isPending} onClick={() => verify.mutate(undefined)} className={`${btnGhost} mt-4 w-full`}>{verify.isPending ? t("chan.checking") : t("chan.checkNow")}</button></div></Section>
     </div>
     <Section title={t("chan.deliverySettings")}><div className={`${card} space-y-4`}><p className="text-[13px] text-muted-foreground">{languageLabel(c.language)} · {categoryLabel(c.category)}</p><div className="flex gap-2">{Array.from({ length: LIMITS.maxAdsPerDay }, (_, i) => i + 1).map((n) => <button key={n} onClick={() => upd.mutate(n)} className={`${n === c.adsPerDay ? btnPrimary : btnGhost} flex-1`}>{t("chan.perDay", { n })}</button>)}</div></div></Section>
+    <ChannelScheduleCard c={c} />
+    <AdminAccountCard c={c} />
     <DangerZone c={c} />
   </>;
 }
@@ -69,6 +73,25 @@ function DangerZone({ c }: { c: Channel }) {
     <Section title={t("chan.danger")}>
       <div className={`${card} border-danger/30`}>
         {!ask ? <button className={`${btnGhost} w-full text-danger`} onClick={() => setAsk(true)}>{t("chan.delete")}</button> : <div className="space-y-3"><p className="font-semibold">{t("chan.deleteTitle")}</p><p className="text-[13px] text-muted-foreground">{t("chan.deleteText")}</p><div className="flex gap-2"><button disabled={del.isPending} onClick={() => del.mutate(undefined)} className="pressable inline-flex min-h-11 flex-1 items-center justify-center rounded-xl bg-danger px-4 text-[14px] font-semibold text-white disabled:opacity-50">{t("chan.deleteConfirm")}</button><button className={btnGhost} onClick={() => setAsk(false)}>{t("chan.cancel")}</button></div></div>}
+      </div>
+    </Section>
+  );
+}
+
+function AdminAccountCard({ c }: { c: Channel }) {
+  const { t } = useT();
+  const [value, setValue] = useState(c.adminUsername ?? "");
+  const clean = value.trim();
+  const valid = clean === "" || /^@?[A-Za-z0-9_]{4,32}$/.test(clean);
+  const save = useApiMutation(() => api.channels.update(c.id, { adminUsername: clean }), { invalidate: [["channel", c.id], ["channels"]], success: t("adm.saved") });
+  return (
+    <Section title={t("adm.title")}>
+      <div className={`${card} space-y-3`}>
+        <p className="text-[12px] text-muted-foreground">{t("adm.hint", { bot: POSTING_BOT })}</p>
+        <p className="text-[13px]">{c.adminUsername ? <b>{c.adminUsername}</b> : <span className="text-subtle">{t("adm.notSet")}</span>}</p>
+        <input className={inputCls} placeholder={t("adm.placeholder")} value={value} onChange={(e) => setValue(e.target.value)} autoCapitalize="none" autoCorrect="off" />
+        {!valid && <p className="text-[12px] text-danger">{t("adm.invalid")}</p>}
+        <button className={`${btnPrimary} w-full`} disabled={!valid || clean === (c.adminUsername ?? "") || save.isPending} onClick={() => save.mutate(undefined)}>{t("adm.save")}</button>
       </div>
     </Section>
   );

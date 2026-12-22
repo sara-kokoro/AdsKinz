@@ -360,7 +360,9 @@
     "profileSubtitle": "Everything about you, in one place.",
     "yourAccount": "Your account",
     "premium": "Premium",
-    "premiumText": "More visibility and AI tools"
+    "premiumText": "More visibility and AI tools",
+    "archives": "Archives",
+    "archivesText": "Deleted channels and history"
   },
   "sec": {
     "eyebrow": "Protection",
@@ -472,14 +474,16 @@
     "trust": "Trust",
     "submitted": "Submitted",
     "language": "Language",
-    "submitting": "Submitting…"
+    "submitting": "Submitting…",
+    "adsPerDayValue": "{{n}} ad(s) / day"
   },
   "ui": {
     "switchToFrench": "Switch to French",
     "subscribersN": "{{n}} subscribers",
     "mainNavigation": "Main navigation",
     "adskinzHome": "AdsKinz — Home",
-    "mobileNavigation": "Mobile navigation"
+    "mobileNavigation": "Mobile navigation",
+    "subscribersLabel": "Subscribers"
   },
   "root": {
     "pageNotFound": "Page not found",
@@ -757,6 +761,59 @@
     "suspendedOn": "Suspended on",
     "archivedOn": "Deleted on",
     "never": "—",
-    "unknown": "Unknown"
+    "unknown": "Unknown",
+    "suspendedTitle": "Channel suspended",
+    "reasonAdmin": "The account {{handle}} is not an administrator of this channel. Add it as an administrator, or correct the username in the settings.",
+    "reasonMinSubs": "The channel has {{n}} subscribers; the minimum is {{min}}.",
+    "reasonBotChecks": "@{{bot}} failed several consecutive admin checks.",
+    "reasonBotRemoved": "@{{bot}} was removed or demoted from the channel's administrators."
+  },
+  "sch": {
+    "title": "Delivery schedule",
+    "intro": "Choose the time windows when your ads may be posted.",
+    "allDay": "All day",
+    "custom": "Custom windows",
+    "allDayHint": "Ads may be posted at any time.",
+    "presets": "Quick picks (whole week)",
+    "morning": "Morning",
+    "noon": "Midday",
+    "evening": "Evening",
+    "peak": "Peak hours",
+    "clear": "Clear all",
+    "timezone": "Time zone",
+    "add": "Add",
+    "from": "From",
+    "to": "To",
+    "copyAll": "Copy to the whole week",
+    "noWindow": "No window",
+    "weekly": "{{h}} h per week",
+    "save": "Save schedule",
+    "saved": "Schedule saved",
+    "needOne": "Add at least one window, or choose “All day”.",
+    "edit": "Edit schedule",
+    "summaryAll": "All day, every day",
+    "utcNote": "Stored in UTC, shown in your time zone.",
+    "invalidRange": "The end must be after the start.",
+    "everyDay": "Every day"
+  },
+  "adm": {
+    "title": "Administrator account",
+    "hint": "Your Telegram @username. Once @{{bot}} is an administrator of the channel, it checks that this account is one too; otherwise the channel is suspended with the reason.",
+    "notSet": "Not set",
+    "placeholder": "@yourusername",
+    "save": "Save",
+    "saved": "Account saved",
+    "invalid": "Invalid Telegram username (4–32 characters: letters, digits, _).",
+    "wizardLabel": "Your Telegram @username (channel administrator)",
+    "optional": "Optional",
+    "wizardHint": "Enter it ahead of time: as soon as @{{bot}} is added to the channel, it checks that this account is an administrator. If not, the channel is suspended and you're shown the reason.",
+    "summary": "Administrator account"
+  },
+  "arch": {
+    "title": "Archives",
+    "subtitle": "Your deleted channels. History and earnings are kept.",
+    "empty": "No archived channels.",
+    "archivedOn": "Deleted on {{date}}",
+    "details": "View details"
   }
 }

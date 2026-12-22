@@ -20,6 +20,7 @@ from .budget import spend_flush
 from .channels import (
     bot_admin_check,
     channel_trust_expiry,
+    heal_channel_data,
     refresh_channel_subscribers,
     remind_unstarted_channels,
 )
@@ -109,7 +110,20 @@ def _register_jobs(scheduler: AsyncIOScheduler) -> None:
     _add_interval_job(
         scheduler, "expire_posts_for_inactive_campaigns", expire_posts_for_inactive_campaigns, 1
     )
-    _add_interval_job(scheduler, "refresh_channel_subscribers", refresh_channel_subscribers, 1)
+    # Abonnés : mise à jour complète chaque nuit à minuit UTC ; l'intervalle ne fait que rattraper
+    # les chaînes dont la résolution Telegram ou le logo a échoué à l'ajout.
+    _add_interval_job(scheduler, "heal_channel_data", heal_channel_data, 5)
+    scheduler.add_job(
+        _run,
+        trigger=CronTrigger(hour=0, minute=0, timezone=UTC),
+        args=("refresh_channel_subscribers", refresh_channel_subscribers),
+        id="refresh_channel_subscribers",
+        name="refresh_channel_subscribers",
+        replace_existing=True,
+        max_instances=1,
+        coalesce=True,
+        misfire_grace_time=3600,
+    )
     _add_interval_job(scheduler, "views_polling", views_polling, 15)
     _add_interval_job(scheduler, "deposit_watcher", deposit_watcher, 2)
     _add_interval_job(scheduler, "channel_trust_expiry", channel_trust_expiry, 60)

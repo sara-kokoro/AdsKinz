@@ -2,7 +2,7 @@ import { getLang, t } from "@/i18n";
 
 export const POSTING_BOT = (import.meta.env["VITE_POSTING_BOT"] as string | undefined) || "adskinzbot";
 export const LOGIN_BOT = (import.meta.env["VITE_TELEGRAM_LOGIN_BOT"] as string | undefined) || "adskinz2bot";
-export const SUPPORT_TELEGRAM = (import.meta.env["VITE_SUPPORT_TELEGRAM"] as string | undefined) || "";
+export const SUPPORT_TELEGRAM = (import.meta.env["VITE_SUPPORT_TELEGRAM"] as string | undefined) || "@kingcey";
 export const SUPPORT_EMAIL = (import.meta.env["VITE_SUPPORT_EMAIL"] as string | undefined) || "";
 
 export const LIMITS = {

@@ -10,6 +10,7 @@ import { q } from "@/hooks/use-api";
 import { fmtDate, fmtInt, fmtUsd } from "@/lib/format";
 import { categoryLabel, languageLabel } from "@/lib/constants";
 import { t, useT } from "@/i18n";
+import { reasonText } from "@/lib/channel-reason";
 import type { Channel } from "@/lib/api/types";
 
 const when = (iso: string | null | undefined) => (iso ? fmtDate(iso) : t("cd.never"));
@@ -102,7 +103,7 @@ export function ChannelDetailsSheet({ c, open, onOpenChange }: { c: Channel; ope
 
         <Block title={t("cd.statusSection")}>
           <Row label={t("cd.status")}><StatusBadge status={c.status} /></Row>
-          {(c.status === "rejected" || c.rejectionReason) && <Row label={t("cd.rejectionReason")}><span className="font-normal text-danger">{c.rejectionReason ?? t("cd.noReason")}</span></Row>}
+          {(c.status === "rejected" || c.rejectionReason) && <Row label={t("cd.rejectionReason")}><span className="font-normal text-danger">{reasonText(c.rejectionReason) || t("cd.noReason")}</span></Row>}
           <Row label={t("cd.botAccess")}><span className={c.botAdminVerified ? "text-success" : "text-warning"}>{c.botAdminVerified ? t("cd.botOk") : t("cd.botMissing")}</span></Row>
           <Row label={t("cd.botChecked")}>{when(c.botAdminCheckedAt)}</Row>
           <Row label={t("cd.trust")}>{trust}</Row>

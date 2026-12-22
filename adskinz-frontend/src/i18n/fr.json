@@ -360,7 +360,9 @@
     "profileSubtitle": "Tout ce qui te concerne, au même endroit.",
     "yourAccount": "Ton compte",
     "premium": "Premium",
-    "premiumText": "Plus de visibilité et outils IA"
+    "premiumText": "Plus de visibilité et outils IA",
+    "archives": "Archives",
+    "archivesText": "Chaînes supprimées et historique"
   },
   "sec": {
     "eyebrow": "Protection",
@@ -472,14 +474,16 @@
     "trust": "Confiance",
     "submitted": "Soumise",
     "language": "Langue",
-    "submitting": "Envoi…"
+    "submitting": "Envoi…",
+    "adsPerDayValue": "{{n}} annonce(s) / jour"
   },
   "ui": {
     "switchToFrench": "Passer en français",
     "subscribersN": "{{n}} abonnés",
     "mainNavigation": "Navigation principale",
     "adskinzHome": "AdsKinz — Accueil",
-    "mobileNavigation": "Navigation mobile"
+    "mobileNavigation": "Navigation mobile",
+    "subscribersLabel": "Abonnés"
   },
   "root": {
     "pageNotFound": "Page introuvable",
@@ -757,6 +761,59 @@
     "suspendedOn": "Suspendue le",
     "archivedOn": "Supprimée le",
     "never": "—",
-    "unknown": "Inconnu"
+    "unknown": "Inconnu",
+    "suspendedTitle": "Chaîne suspendue",
+    "reasonAdmin": "Le compte {{handle}} n'est pas administrateur de ce canal. Ajoute-le comme administrateur, ou corrige le pseudo dans les réglages.",
+    "reasonMinSubs": "La chaîne compte {{n}} abonnés ; le minimum est {{min}}.",
+    "reasonBotChecks": "@{{bot}} a échoué à plusieurs vérifications d'administration consécutives.",
+    "reasonBotRemoved": "@{{bot}} a été retiré ou rétrogradé des administrateurs du canal."
+  },
+  "sch": {
+    "title": "Planning de diffusion",
+    "intro": "Choisis les créneaux où tes annonces peuvent être publiées.",
+    "allDay": "24 h/24",
+    "custom": "Créneaux précis",
+    "allDayHint": "Les annonces peuvent être publiées à toute heure.",
+    "presets": "Raccourcis (toute la semaine)",
+    "morning": "Matin",
+    "noon": "Midi",
+    "evening": "Soir",
+    "peak": "Heures de pointe",
+    "clear": "Tout effacer",
+    "timezone": "Fuseau horaire",
+    "add": "Ajouter",
+    "from": "De",
+    "to": "À",
+    "copyAll": "Copier sur toute la semaine",
+    "noWindow": "Aucun créneau",
+    "weekly": "{{h}} h par semaine",
+    "save": "Enregistrer le planning",
+    "saved": "Planning enregistré",
+    "needOne": "Ajoute au moins un créneau, ou choisis « 24 h/24 ».",
+    "edit": "Modifier le planning",
+    "summaryAll": "Toute la journée, tous les jours",
+    "utcNote": "Enregistré en UTC, affiché dans ton fuseau horaire.",
+    "invalidRange": "La fin doit être après le début.",
+    "everyDay": "Tous les jours"
+  },
+  "adm": {
+    "title": "Compte administrateur",
+    "hint": "Ton @username Telegram. Dès que @{{bot}} est administrateur du canal, il vérifie que ce compte l'est aussi ; sinon la chaîne est suspendue avec le motif.",
+    "notSet": "Non renseigné",
+    "placeholder": "@tonusername",
+    "save": "Enregistrer",
+    "saved": "Compte enregistré",
+    "invalid": "Pseudo Telegram invalide (4 à 32 caractères : lettres, chiffres, _).",
+    "wizardLabel": "Ton @username Telegram (administrateur du canal)",
+    "optional": "Facultatif",
+    "wizardHint": "Renseigne-le à l'avance : dès que @{{bot}} est ajouté au canal, il vérifie que ce compte en est administrateur. Sinon, la chaîne est suspendue et le motif t'est montré.",
+    "summary": "Compte administrateur"
+  },
+  "arch": {
+    "title": "Archives",
+    "subtitle": "Tes chaînes supprimées. L'historique et les gains sont conservés.",
+    "empty": "Aucune chaîne archivée.",
+    "archivedOn": "Supprimée le {{date}}",
+    "details": "Voir la fiche"
   }
 }
