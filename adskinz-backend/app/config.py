@@ -119,9 +119,9 @@ class Settings(BaseSettings):
     MTPROTO_API_ID: int = 0  # à définir dans les variables d'environnement
     MTPROTO_API_HASH: str = ""  # à définir dans les variables d'environnement
     MTPROTO_SESSION_STRING: str = ""  # à définir dans les variables d'environnement
-    ENABLE_BOT: bool = False  # passe à True une fois BOT_TOKEN renseigné
+    ENABLE_BOT: bool = True  # passe à True une fois BOT_TOKEN renseigné
     ENABLE_MTPROTO: bool = False  # passe à True une fois la session régénérée et renseignée
-    ENABLE_SCHEDULER: bool = False  # passe à True une fois bot/Redis opérationnels
+    ENABLE_SCHEDULER: bool = True  # passe à True une fois bot/Redis opérationnels
 
 # ------------------------------------------------------------------ #
     # OpenRouter (ad copy generation + translations)
@@ -166,7 +166,7 @@ class Settings(BaseSettings):
     # ------------------------------------------------------------------ #
     # Extended public keys used to derive advertiser deposit addresses.
     XPUB_TRC20: str = "xpub6C9utaHAJHwnoCDD1HV2j8sGpif8nrwf3T2XcZUE76Rn7bHVrhurCUGAp6gT3qWdJB6zAWiv3jUoLe4J8F5FxTPMqDGBPzRwHZiuWoaD2Qa"
-    XPUB_BEP20: str = ""  # à définir dans les variables d'environnement
+    XPUB_BEP20: str = "xpub6DJ5RcaKuhkZ1im8Rkp4ZZeQft3wbdTjRKYdQWY2dDVpoHfvAV2tQnMMF6LSkkRsnXTpj1MQuF79JCY69ZdKNwbHAmKmNLezRUuznuRByhs"
     # Extended private key for BEP20 deposit addresses. Required to sign the
     # automatic sweep of USDT from derived addresses to the treasury.
     ACCOUNT_XPRV: str = ""  # à définir dans les variables d'environnement
@@ -202,22 +202,20 @@ class Settings(BaseSettings):
     # used for block height, BEP20 balance and transfer-history lookups.
     MEGANODE_API_KEY: str = ""  # à définir dans les variables d'environnement
     MEGANODE_BSC_RPC_URL: str = ""  # à définir dans les variables d'environnement
-    TONCENTER_API_KEY: str = ""  # à définir dans les variables d'environnement
+    TONCENTER_API_KEY: str = "f355c8138b5f1d7158541863828cdd9693470c25621006e54615bfdee49785ad"  # à définir dans les variables d'environnement
     TONCENTER_BASE_URL: str = "https://toncenter.com/api/v2"
-    TONCENTER_V3_URL: str = "https://toncenter.com/api/v3"
-    # "whsec_..." printed once by: python -m app.setup_webhooks
-    TON_WEBHOOK_SECRET: str = ""
-
-    # --- Paymento (USDC ETH, USDT ETH, USDT SOL, BTC) ---
-    PAYMENTO_API_KEY: str = ""
-    PAYMENTO_SECRET_KEY: str = ""
-    PAYMENTO_BASE_URL: str = "https://api.paymento.io/v1"
-    PAYMENTO_MIN_DEPOSIT_USD: Decimal = Decimal("5.00")
-    # Where Paymento sends the customer back after paying.
-    FRONTEND_URL: str = "https://adskinz.me"
-    TONAPI_API_KEY: str = ""  # à définir dans les variables d'environnement
+    TONAPI_API_KEY: str = "AGJFFJJMLJ5FP3QAAAAIMS6PPBWCKG24HYCRHIJYKDI5W5UOF5DW7ESKDS3SD5QMYOO4ZQY"  # à définir dans les variables d'environnement
     TONAPI_BASE_URL: str = "https://tonapi.io"
     TONAPI_WEBHOOK_RT_URL: str = "https://rt.tonapi.io"
+    # Populated once by scripts/setup_ton_webhook.py — identifies which
+    # webhook the TON hot wallet is subscribed under, so re-running the
+    # setup script is a no-op instead of creating duplicates.
+    TON_WEBHOOK_ID: str = ""
+    # Shared secret appended as ?token=... on our own webhook URL. TonAPI
+    # does not sign its webhook calls, so this is our only way to reject
+    # requests that don't actually come from TonAPI.
+    TON_WEBHOOK_TOKEN: str = ""  # à définir dans les variables d'environnement
+    
     TON_DEPOSIT_ADDRESS: str = "UQCnV7ridLgpX5ijC9nUezc5Xj9aqz5qvdpLuycpVLAIwe7d"
 
     USDT_TRC20_CONTRACT: str = "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t"
