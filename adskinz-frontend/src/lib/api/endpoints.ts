@@ -130,7 +130,9 @@ export const api = {
     exchange: (amountUsd: number) => apiFetch<{ fcfaCredited: number }>("/wallet/exchange", { method: "POST", json: { amountUsd } }),
     deposits: () => apiFetch<DepositList>("/billing/deposits"),
     withdrawals: () => apiFetch<WithdrawalList>("/publisher/withdrawals"),
-    depositNetworks: () => apiFetch<{ items: { id: string; label: string; asset: string }[] }>("/billing/deposit-networks"),
+    depositNetworks: () => apiFetch<{ items: { id: string; label: string; asset: string; provider?: string; min_deposit?: number }[] }>("/billing/deposit-networks"),
+    paymentoOrder: (network: string, amount: number) => apiFetch<{ payment_url: string }>("/billing/paymento-order", { method: "POST", json: { network, amount } }),
+    paymentoCheck: () => apiFetch<{ credited: number }>("/billing/paymento-check", { method: "POST" }),
     depositAddress: (network: string) => apiFetch<DepositAddress>(`/billing/deposit-address?network=${network}`),
     // Retraits : USDT sur TON ("UQ…") ou BEP20 / BNB Smart Chain ("0x…").
     withdraw: (b: { amount: number; address: string; network: "ton" | "bnb"; memo?: string }) =>

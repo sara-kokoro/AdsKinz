@@ -32,7 +32,7 @@ class Deposit(Base, UUIDPrimaryKeyMixin, TimestampMixin, UpdatedAtMixin):
 
     __tablename__ = "deposits"
     __table_args__ = (
-        CheckConstraint("network IN ('ton', 'trc20', 'bnb', 'btc')", name="network_valid"),
+        CheckConstraint("network IN ('ton','trc20','bnb','btc','usdc_eth','usdt_eth','usdt_sol')", name="network_valid"),
         CheckConstraint(
             "status IN ('awaiting_confirmation', 'confirmed')", name="status_valid"
         ),
@@ -304,3 +304,19 @@ class WalletAddress(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     derivation_index: Mapped[int | None] = mapped_column(Integer)
     last_scanned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_scanned_cursor: Mapped[str | None] = mapped_column(String(128))
+
+
+class PaymentoOrder(Base, UUIDPrimaryKeyMixin, TimestampMixin):
+    """One Paymento checkout started by an advertiser."""
+
+    __tablename__ = "paymento_orders"
+
+    advertiser_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("advertisers.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    network: Mapped[str] = mapped_column(String(8), nullable=False)
+    amount_usd: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    token: Mapped[str] = mapped_column(String(100), nullable=False, unique=True)
+    status: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    processed: Mapped[bool] = mapped_column(default=False, server_default="false", nullable=False)
+    callback_received_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

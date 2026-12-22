@@ -16,7 +16,9 @@ Mirrors ``bep20_sweep_service.py``. Security model:
 
 from __future__ import annotations
 
+import asyncio
 import logging
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
@@ -76,8 +78,22 @@ def _usdt_balance(client: Any, address: str) -> Decimal:
 
 
 def _trx_balance(client: Any, address: str) -> Decimal:
-    balance_sun = client.get_account_balance(address)
-    return Decimal(str(balance_sun))
+    from tronpy.exceptions import AddressNotFound
+
+    try:
+        return Decimal(str(client.get_account_balance(address)))
+    except AddressNotFound:  # new address that never received TRX
+        return Decimal("0")
+
+
+def _broadcast(txn: Any) -> str:
+    """Broadcast and wait for the result; a failed contract call is an error."""
+    result = txn.broadcast()
+    info = result.wait(timeout=180)
+    outcome = (info.get("receipt") or {}).get("result")
+    if info.get("result") == "FAILED" or outcome not in (None, "SUCCESS"):
+        raise RuntimeError(f"Transaction failed: {result.get('txid')} {outcome}")
+    return result["txid"]
 
 
 def _gas_wallet_address(client: Any) -> str:
@@ -98,8 +114,7 @@ def _send_trx(client: Any, private_key_hex: str, to: str, amount_trx: Decimal) -
         .build()
         .sign(key)
     )
-    result = txn.broadcast()
-    return result.get("txid") or result.get("id") or str(result)
+    return _broadcast(txn)
 
 
 def _sweep_usdt(client: Any, private_key_bytes: bytes, from_address: str, to: str, amount_wei: int) -> str:
@@ -114,8 +129,7 @@ def _sweep_usdt(client: Any, private_key_bytes: bytes, from_address: str, to: st
         .build()
         .sign(key)
     )
-    result = txn.broadcast()
-    return result.get("txid") or result.get("id") or str(result)
+    return _broadcast(txn)
 
 
 async def get_or_create_sweep_record(
@@ -143,105 +157,55 @@ async def get_or_create_sweep_record(
     return record
 
 
-async def sweep_trc20_deposit(
-    session: Any,
-    deposit: Deposit,
-    wallet: WalletAddress,
-) -> Trc20Sweep:
-    """Consolidate one confirmed TRC20 USDT deposit to the treasury.
+def _sweep_chain(index: int, expected: str) -> dict:
+    """All blocking node calls (run in a thread)."""
+    private_key, address = _derive_tron_keypair(settings.ACCOUNT_XPRV_TRC20, index)
+    if address != expected:
+        raise ConfigurationError(f"Derived address {address} does not match {expected}.")
+    client = _tron_client()
+    balance = _usdt_balance(client, address)
+    result: dict[str, Any] = {"swept_amount_usd": balance}
+    if balance <= 0:
+        return result  # already moved by an earlier sweep of this address
 
-    Steps:
-        1. Derive the private key for the deposit address.
-        2. Check USDT balance on-chain.
-        3. If the address lacks TRX for the transfer fee, top it up from the
-           gas wallet (fixed amount — TRC20 fee estimation via energy/
-           bandwidth is not modeled here, unlike BSC's gas price).
-        4. Transfer all USDT to the treasury address.
-        5. Return any leftover TRX dust to the gas wallet.
-    """
-    _assert_configured()
-    if not settings.ENABLE_TRC20_SWEEP:
-        raise ConfigurationError("TRC20 sweep is disabled via ENABLE_TRC20_SWEEP.")
-
-    record = await get_or_create_sweep_record(session, deposit, wallet)
-    if record.status in ("swept", "in_progress"):
-        return record
-
-    record.status = "in_progress"
-    await session.flush()
-
-    try:
-        index = wallet.derivation_index
-        if index is None:
-            raise ValueError("WalletAddress has no derivation_index for TRC20 sweep.")
-
-        private_key, derived_address = _derive_tron_keypair(settings.ACCOUNT_XPRV_TRC20, index)
-        if derived_address != wallet.address:
-            raise ConfigurationError(
-                f"Derived address {derived_address} does not match stored address {wallet.address}."
-            )
-
-        client = _tron_client()
-        usdt_balance = _usdt_balance(client, derived_address)
-        if usdt_balance <= 0:
-            raise ValueError(f"No USDT balance to sweep on {derived_address}.")
-
-        record.gross_amount_usd = usdt_balance
-        record.swept_amount_usd = usdt_balance
-        await session.flush()
-
-        # Step 1: gas (TRX) top-up if needed.
-        trx_balance = _trx_balance(client, derived_address)
-        if trx_balance < settings.TRC20_GAS_MIN_TRX:
-            topup = settings.TRC20_GAS_TOPUP_TRX
-            tx_hash = _send_trx(client, settings.TRC_GAS_WALLET_PRIVATE_KEY, derived_address, topup)
-            record.gas_topup_tx_hash = tx_hash
-            record.gas_topup_amount_trx = topup
-            logger.info(
-                "trc20.gas_topup deposit=%s address=%s amount=%s tx=%s",
-                deposit.id,
-                derived_address,
-                topup,
-                tx_hash,
-            )
-
-        # Step 2: sweep USDT.
-        amount_wei = int(usdt_balance * USDT_DECIMALS)
-        sweep_tx = _sweep_usdt(client, private_key, derived_address, settings.TRC_TREASURY_ADDRESS, amount_wei)
-        record.sweep_tx_hash = sweep_tx
-        logger.info(
-            "trc20.sweep deposit=%s address=%s amount=%s tx=%s",
-            deposit.id,
-            derived_address,
-            usdt_balance,
-            sweep_tx,
+    if _trx_balance(client, address) < settings.TRC20_GAS_MIN_TRX:
+        topup = settings.TRC20_GAS_TOPUP_TRX
+        result["gas_topup_tx_hash"] = _send_trx(
+            client, settings.TRC_GAS_WALLET_PRIVATE_KEY, address, topup
         )
+        result["gas_topup_amount_trx"] = topup
 
-        # Step 3: return dust TRX to gas wallet.
-        leftover_trx = _trx_balance(client, derived_address)
-        if leftover_trx > settings.TRC20_GAS_DUST_TRX:
-            return_amount = leftover_trx - settings.TRC20_GAS_DUST_TRX
-            gas_wallet_address = _gas_wallet_address(client)
-            private_key_hex = private_key.hex()
-            return_tx = _send_trx(client, private_key_hex, gas_wallet_address, return_amount)
-            record.dust_return_tx_hash = return_tx
-            record.dust_return_amount_trx = str(return_amount)
-            logger.info(
-                "trc20.dust_return deposit=%s address=%s amount=%s tx=%s",
-                deposit.id,
-                derived_address,
-                return_amount,
-                return_tx,
+    result["sweep_tx_hash"] = _sweep_usdt(
+        client, private_key, address, settings.TRC_TREASURY_ADDRESS, int(balance * USDT_DECIMALS)
+    )
+    try:  # leftover TRX: a failure here must not mark the sweep as failed
+        leftover = _trx_balance(client, address) - settings.TRC20_GAS_DUST_TRX
+        if leftover > 0:
+            result["dust_return_tx_hash"] = _send_trx(
+                client, private_key.hex(), _gas_wallet_address(client), leftover
             )
+            result["dust_return_amount_trx"] = str(leftover)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("trc20.dust_return_failed address=%s error=%s", address, exc)
+    return result
 
-        record.status = "swept"
-        record.error = None
 
-    except Exception as exc:  # pragma: no cover - on-chain failures are environment-dependent
-        record.status = "failed"
-        record.error = str(exc)
-        logger.exception("trc20.sweep_failed deposit=%s error=%s", deposit.id, exc)
-
+async def sweep_trc20_deposit(session: Any, deposit: Deposit, wallet: WalletAddress) -> Trc20Sweep:
+    """Move one confirmed TRC20 USDT deposit to the treasury."""
+    _assert_configured()
+    record = await get_or_create_sweep_record(session, deposit, wallet)
+    if record.status == "swept":
+        return record
+    try:
+        if wallet.derivation_index is None:
+            raise ValueError("WalletAddress has no derivation_index.")
+        result = await asyncio.to_thread(_sweep_chain, wallet.derivation_index, wallet.address)
+        for key, value in result.items():
+            setattr(record, key, value)
+        record.status, record.error = "swept", None
+    except Exception as exc:  # noqa: BLE001
+        record.status, record.error = "failed", str(exc)
+        record.updated_at = datetime.now(UTC)  # spaces out retries
+        logger.exception("trc20.sweep_failed deposit=%s", deposit.id)
     await session.flush()
-    await session.refresh(record)
     return record

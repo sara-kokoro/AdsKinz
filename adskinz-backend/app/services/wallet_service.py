@@ -133,8 +133,12 @@ SUPPORTED_NETWORKS = tuple(_DERIVERS)
 
 def available_networks() -> list[dict[str, str]]:
     """Networks whose settings are filled in right now (probed with index 0)."""
+    from app.services import paymento_service
+
     out: list[dict[str, str]] = []
     for network in SUPPORTED_NETWORKS:
+        if network == "btc" and paymento_service.enabled():
+            continue  # Bitcoin goes through Paymento
         try:
             _DERIVERS[network](0)
         except ConfigurationError:
@@ -149,7 +153,7 @@ def available_networks() -> list[dict[str, str]]:
                 "asset": "BTC" if network == "btc" else "USDT",
             }
         )
-    return out
+    return out + paymento_service.network_items()
 
 
 def derive_address(network: str, index: int) -> str:

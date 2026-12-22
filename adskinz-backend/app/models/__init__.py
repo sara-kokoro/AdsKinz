@@ -21,7 +21,7 @@ from app.models.campaigns import (
     campaign_format_to_frontend,
     campaign_status_to_frontend,
 )
-from app.models.finance import Bep20Sweep, Deposit, PlatformRevenue, WalletAddress, Withdrawal
+from app.models.finance import Bep20Sweep, Deposit, PaymentoOrder, PlatformRevenue, WalletAddress, Withdrawal
 from app.models.placements import Channel, MiniApp, PlacementDailyStat
 from app.models.tracking import (
     Anomaly,
@@ -51,6 +51,7 @@ __all__ = [
     "Impression",
     "LedgerEntry",
     "MiniApp",
+    "PaymentoOrder",
     "PlacementDailyStat",
     "PlatformRevenue",
     "Publisher",

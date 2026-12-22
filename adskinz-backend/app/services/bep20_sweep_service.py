@@ -13,13 +13,15 @@ Security model:
 
 from __future__ import annotations
 
+import asyncio
 import logging
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
 from app.config import settings
 from app.core.errors import ConfigurationError
-from app.models.finance import Bep20Sweep, WalletAddress
+from app.models.finance import Bep20Sweep, Deposit, WalletAddress
 
 logger = logging.getLogger(__name__)
 
@@ -122,6 +124,14 @@ def _estimate_gas_price(w3: Any) -> int:
     return int(min(base * 11 // 10, base + Web3.to_wei(5, "gwei")))
 
 
+def _wait(w3: Any, tx_hash: Any) -> str:
+    """Block until mined; a reverted transaction is an error."""
+    receipt = w3.eth.wait_for_transaction_receipt(tx_hash, timeout=180)
+    if receipt.status != 1:
+        raise RuntimeError(f"Transaction reverted: {tx_hash.hex()}")
+    return tx_hash.hex()
+
+
 def _send_raw_transaction(
     w3: Any,
     private_key: str,
@@ -133,7 +143,7 @@ def _send_raw_transaction(
     from web3 import Web3
 
     account = _account(w3, private_key)
-    nonce = w3.eth.get_transaction_count(account.address)
+    nonce = w3.eth.get_transaction_count(account.address, "pending")
     tx: dict[str, Any] = {
         "from": account.address,
         "to": Web3.to_checksum_address(to),
@@ -149,8 +159,7 @@ def _send_raw_transaction(
         tx["gas"] = w3.eth.estimate_gas(tx)
 
     signed = account.sign_transaction(tx)
-    tx_hash = w3.eth.send_raw_transaction(signed.raw_transaction)
-    return tx_hash.hex()
+    return _wait(w3, w3.eth.send_raw_transaction(signed.raw_transaction))
 
 
 def _send_bnb(private_key: str, to: str, amount_bnb: Decimal) -> str:
@@ -168,15 +177,14 @@ def _sweep_usdt(private_key: str, to: str, amount_wei: int) -> str:
     tx = contract.functions.transfer(Web3.to_checksum_address(to), amount_wei).build_transaction(
         {
             "from": account.address,
-            "nonce": w3.eth.get_transaction_count(account.address),
+            "nonce": w3.eth.get_transaction_count(account.address, "pending"),
             "gasPrice": _estimate_gas_price(w3),
             "gas": settings.BSC_TRANSFER_GAS_LIMIT,
             "chainId": w3.eth.chain_id,
         }
     )
     signed = account.sign_transaction(tx)
-    tx_hash = w3.eth.send_raw_transaction(signed.raw_transaction)
-    return tx_hash.hex()
+    return _wait(w3, w3.eth.send_raw_transaction(signed.raw_transaction))
 
 
 def _calculate_gas_topup(needed_gas_bnb: Decimal) -> Decimal:
@@ -210,106 +218,52 @@ async def get_or_create_sweep_record(
     return record
 
 
-async def sweep_bep20_deposit(
-    session: Any,
-    deposit: Deposit,
-    wallet: WalletAddress,
-) -> Bep20Sweep:
-    """Consolidate one confirmed BEP20 USDT deposit to the treasury.
+def _sweep_chain(index: int, expected: str) -> dict:
+    """All blocking RPC calls (run in a thread)."""
+    private_key, address = _derive_bsc_keypair(settings.ACCOUNT_XPRV, index)
+    if address.lower() != expected.lower():
+        raise ConfigurationError(f"Derived address {address} does not match {expected}.")
+    w3 = _web3()
+    balance = _usdt_balance(w3, address)
+    result: dict[str, Any] = {"swept_amount_usd": balance}
+    if balance <= 0:
+        return result  # already moved by an earlier sweep of this address
 
-    Steps:
-        1. Derive the private key for the deposit address.
-        2. Check USDT balance on-chain.
-        3. If the address lacks BNB for gas, top it up from the gas wallet.
-        4. Transfer all USDT to the treasury address.
-        5. Return any leftover BNB dust to the gas wallet.
-    """
+    gas_cost = Decimal(_estimate_gas_price(w3) * settings.BSC_TRANSFER_GAS_LIMIT) / BNB_WEI
+    if _bnb_balance(w3, address) < gas_cost:
+        topup = _calculate_gas_topup(gas_cost)
+        result["gas_topup_tx_hash"] = _send_bnb(settings.BSC_GAS_WALLET_PRIVATE_KEY, address, topup)
+        result["gas_topup_amount_bnb"] = topup
+
+    result["sweep_tx_hash"] = _sweep_usdt(
+        private_key, settings.BSC_TREASURY_ADDRESS, int(balance * USDT_WEI)
+    )
+    try:  # leftover BNB: a failure here must not mark the sweep as failed
+        leftover = _bnb_balance(w3, address) - settings.BSC_GAS_DUST_BNB
+        if leftover > 0:
+            result["dust_return_tx_hash"] = _send_bnb(private_key, _gas_wallet_address(), leftover)
+            result["dust_return_amount_bnb"] = str(leftover)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("bep20.dust_return_failed address=%s error=%s", address, exc)
+    return result
+
+
+async def sweep_bep20_deposit(session: Any, deposit: Deposit, wallet: WalletAddress) -> Bep20Sweep:
+    """Move one confirmed BEP20 USDT deposit to the treasury."""
     _assert_configured()
-    if not settings.ENABLE_BEP20_SWEEP:
-        raise ConfigurationError("BEP20 sweep is disabled via ENABLE_BEP20_SWEEP.")
-
     record = await get_or_create_sweep_record(session, deposit, wallet)
-    if record.status in ("swept", "in_progress"):
+    if record.status == "swept":
         return record
-
-    record.status = "in_progress"
-    await session.flush()
-
     try:
-        index = wallet.derivation_index
-        if index is None:
-            raise ValueError("WalletAddress has no derivation_index for BEP20 sweep.")
-
-        private_key, derived_address = _derive_bsc_keypair(settings.ACCOUNT_XPRV, index)
-        if derived_address.lower() != wallet.address.lower():
-            raise ConfigurationError(
-                f"Derived address {derived_address} does not match stored address {wallet.address}."
-            )
-
-        w3 = _web3()
-        usdt_balance = _usdt_balance(w3, derived_address)
-        if usdt_balance <= 0:
-            raise ValueError(f"No USDT balance to sweep on {derived_address}.")
-
-        record.gross_amount_usd = usdt_balance
-        record.swept_amount_usd = usdt_balance
-        await session.flush()
-
-        # Step 1: gas top-up if needed.
-        gas_price = _estimate_gas_price(w3)
-        gas_cost_wei = gas_price * settings.BSC_TRANSFER_GAS_LIMIT
-        gas_cost_bnb = Decimal(gas_cost_wei) / BNB_WEI
-        bnb_balance = _bnb_balance(w3, derived_address)
-
-        if bnb_balance < gas_cost_bnb:
-            topup = _calculate_gas_topup(gas_cost_bnb)
-            tx_hash = _send_bnb(settings.BSC_GAS_WALLET_PRIVATE_KEY, derived_address, topup)
-            record.gas_topup_tx_hash = tx_hash
-            record.gas_topup_amount_bnb = topup
-            logger.info(
-                "bep20.gas_topup deposit=%s address=%s amount=%s tx=%s",
-                deposit.id,
-                derived_address,
-                topup,
-                tx_hash,
-            )
-
-        # Step 2: sweep USDT.
-        amount_wei = int(usdt_balance * USDT_WEI)
-        sweep_tx = _sweep_usdt(private_key, settings.BSC_TREASURY_ADDRESS, amount_wei)
-        record.sweep_tx_hash = sweep_tx
-        logger.info(
-            "bep20.sweep deposit=%s address=%s amount=%s tx=%s",
-            deposit.id,
-            derived_address,
-            usdt_balance,
-            sweep_tx,
-        )
-
-        # Step 3: return dust BNB to gas wallet.
-        leftover_bnb = _bnb_balance(w3, derived_address)
-        if leftover_bnb > settings.BSC_GAS_DUST_BNB:
-            return_amount = leftover_bnb - settings.BSC_GAS_DUST_BNB
-            gas_wallet_address = _gas_wallet_address()
-            return_tx = _send_bnb(private_key, gas_wallet_address, return_amount)
-            record.dust_return_tx_hash = return_tx
-            record.dust_return_amount_bnb = str(return_amount)
-            logger.info(
-                "bep20.dust_return deposit=%s address=%s amount=%s tx=%s",
-                deposit.id,
-                derived_address,
-                return_amount,
-                return_tx,
-            )
-
-        record.status = "swept"
-        record.error = None
-
-    except Exception as exc:  # pragma: no cover - on-chain failures are environment-dependent
-        record.status = "failed"
-        record.error = str(exc)
-        logger.exception("bep20.sweep_failed deposit=%s error=%s", deposit.id, exc)
-
+        if wallet.derivation_index is None:
+            raise ValueError("WalletAddress has no derivation_index.")
+        result = await asyncio.to_thread(_sweep_chain, wallet.derivation_index, wallet.address)
+        for key, value in result.items():
+            setattr(record, key, value)
+        record.status, record.error = "swept", None
+    except Exception as exc:  # noqa: BLE001
+        record.status, record.error = "failed", str(exc)
+        record.updated_at = datetime.now(UTC)  # spaces out retries
+        logger.exception("bep20.sweep_failed deposit=%s", deposit.id)
     await session.flush()
-    await session.refresh(record)
     return record

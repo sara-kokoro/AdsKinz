@@ -689,7 +689,16 @@
     "badAddress": "Cette adresse n'a pas le bon format pour {{net}}.",
     "minWithdraw": "Le minimum de retrait est {{min}}.",
     "withdrawNote": "Minimum {{min}} · USDT sur TON ou BEP20 · Vérifie bien l'adresse et le réseau.",
-    "memo": "Mémo"
+    "memo": "Mémo",
+    "memoCopied": "Mémo copié",
+    "memoTapToCopy": "Touche pour copier le mémo",
+    "copyFailed": "Copie impossible, sélectionne le texte à la main",
+    "amountUsd": "Montant en USD",
+    "payWith": "Payer en {{coin}}",
+    "paymentoHint": "Minimum {{min}} USD. Sur la page de paiement, choisis {{coin}}.",
+    "checkPayment": "Vérifier mon paiement",
+    "paymentCredited": "Paiement crédité",
+    "paymentPending": "Pas encore confirmé"
   },
   "pay": {
     "approveTheTransactionOn": "Valide la transaction sur ton téléphone. Cette page se met à jour toute seule.",

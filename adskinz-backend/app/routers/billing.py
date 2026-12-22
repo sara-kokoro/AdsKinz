@@ -6,13 +6,21 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from decimal import Decimal
 
 from fastapi import APIRouter, Depends, Query, Request
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel
 from sqlalchemy import func, select
 
 from app.config import settings
-from app.core.deps import CurrentAdvertiserDep, PaginationDep, SessionDep, verify_deposit_rate_limit
+from app.core.deps import (
+    CurrentAdvertiserDep,
+    PaginationDep,
+    RateLimiter,
+    SessionDep,
+    verify_deposit_rate_limit,
+)
 from app.core.errors import AuthenticationError
 from app.models.accounts import LedgerEntry
 from app.models.finance import Deposit
@@ -25,10 +33,17 @@ from app.schemas.billing import (
     LedgerItem,
     LedgerResponse,
 )
-from app.services import billing_service, wallet_service
+from app.services import billing_service, paymento_service, toncenter_service, wallet_service
 from app.jobs.deposits import ton_webhook_trigger, verify_deposit_address
 
 router = APIRouter(prefix="/billing", tags=["billing"])
+
+paymento_rate_limit = RateLimiter("paymento_order", 5, 60)
+
+
+class PaymentoOrderRequest(BaseModel):
+    network: str
+    amount: Decimal
 
 
 @router.get(
@@ -81,26 +96,43 @@ async def deposit_address_verify(
     return await verify_deposit_address(advertiser.id, network)
 
 
-@router.post(
-    "/ton-webhook",
-    summary="TonAPI webhook receiver — internal use only",
-    include_in_schema=False,
-)
-async def ton_webhook(request: Request, token: str = Query(default="")) -> dict:
-    """TonAPI POSTs here whenever the TON hot wallet has a new transaction
-    (see scripts/setup_ton_webhook.py for the one-time subscription setup).
-
-    TonAPI does not sign these requests, so the only protection is the
-    ``token`` query parameter baked into the URL we gave TonAPI when
-    creating the webhook. This just re-triggers the same TON scan the
-    scheduler and the Verify button already use — it never trusts the
-    webhook body itself for transfer details.
-    """
-    if not settings.TON_WEBHOOK_TOKEN or token != settings.TON_WEBHOOK_TOKEN:
-        raise AuthenticationError("Invalid webhook token.")
-    await request.body()  # drain the body; we don't parse it, see docstring
+@router.post("/ton-webhook", include_in_schema=False)
+async def ton_webhook(request: Request):
+    """TON Center webhook. The signature is checked, then the chain is re-read:
+    amounts and memos are never taken from the request body."""
+    body = await request.body()
+    headers = request.headers
+    if not toncenter_service.verify_webhook(
+        body,
+        headers.get("webhook-id", ""),
+        headers.get("webhook-timestamp", ""),
+        headers.get("webhook-signature", ""),
+    ):
+        raise AuthenticationError("Invalid webhook signature.")
+    if b'"webhook.test"' in body:
+        return {"ok": True}
     summary = await ton_webhook_trigger()
-    return {"ok": True, **summary}
+    if "scan_error" in summary:
+        return JSONResponse({"ok": False}, status_code=503)  # TON Center retries
+    return {"ok": True}
+
+
+@router.post("/paymento-order", dependencies=[Depends(paymento_rate_limit)])
+async def paymento_order(payload: PaymentoOrderRequest, advertiser: CurrentAdvertiserDep) -> dict:
+    return await paymento_service.create_order(advertiser.id, payload.network, payload.amount)
+
+
+@router.post("/paymento-check", dependencies=[Depends(verify_deposit_rate_limit)])
+async def paymento_check(advertiser: CurrentAdvertiserDep) -> dict:
+    return {"credited": await paymento_service.process_pending(advertiser.id)}
+
+
+@router.api_route("/paymento-ipn", methods=["POST", "PUT"], include_in_schema=False)
+async def paymento_ipn(request: Request) -> dict:
+    await paymento_service.handle_callback(
+        await request.body(), request.headers.get("x-hmac-sha256-signature", "")
+    )
+    return {"ok": True}
 
 
 @router.get(

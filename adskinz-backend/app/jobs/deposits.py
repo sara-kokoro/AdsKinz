@@ -19,11 +19,20 @@ from app.core.errors import NotFoundError, ValidationError
 from app.database import session_scope
 from app.models.accounts import Advertiser
 from app.models.finance import Deposit, WalletAddress
-from app.services import bep20_sweep_service, billing_service, email_service, trc20_sweep_service, wallet_service
+from app.services import (
+    billing_service,
+    email_service,
+    paymento_service,
+    sweep_runner,
+    toncenter_service,
+    wallet_service,
+)
 
 logger = logging.getLogger(__name__)
 
 HTTP_TIMEOUT_SECONDS = 20.0
+# Webhook, scheduler and "Verify" must never process the same transfer at once.
+_scan_lock = asyncio.Lock()
 
 
 @dataclass(frozen=True, slots=True)
@@ -74,29 +83,6 @@ def _int_maybe_hex(value: Any, *, default: int | None) -> int | None:
         return int(text, 10)
     except (TypeError, ValueError):
         return default
-
-
-def _normalise_ton_address(value: Any) -> str:
-    """Canonicalise a TON address to raw ``wc:hex`` form for comparison.
-
-    TonAPI's ``/v2/accounts/{id}/events`` returns jetton sender/recipient
-    and jetton-master addresses in raw form (e.g. ``0:9311f832e4ca...``),
-    while our own config and derived wallet addresses are stored in
-    user-friendly form (e.g. ``UQCT...``). A plain string compare between
-    the two never matches, which was silently dropping every TON deposit
-    regardless of memo/amount. Route both sides through this first.
-    """
-    text = str(value or "").strip()
-    if not text:
-        return ""
-    try:
-        from pytoniq_core import Address  # local import: only needed for TON
-
-        return Address(text).to_str(is_user_friendly=False).lower()
-    except Exception:
-        # Fall back to a plain compare rather than crash the poller if the
-        # address is malformed or the library can't parse it.
-        return text.lower()
 
 
 def _extract_strings(value: Any, names: set[str]) -> list[str]:
@@ -251,73 +237,18 @@ async def _bnb_transfers(client: httpx.AsyncClient, address: str, latest_block: 
 
 
 async def _ton_transfers(client: httpx.AsyncClient, address: str) -> list[ChainTransfer]:
-    """Read inbound USDT jetton transfers for one account from TonAPI.
-
-    Uses GET /v2/accounts/{account_id}/events, the only TonAPI endpoint that
-    exposes a decoded ``comment`` field for jetton transfers (confirmed
-    against TonAPI's own OpenAPI spec — the jettons/history endpoint only
-    has a free-form, unstructured ``payload`` and cannot be used to match a
-    memo reliably). Each event's actions are scanned for a JettonTransfer
-    whose jetton is our USDT master and whose recipient is this address.
-    """
-    headers = {"Authorization": f"Bearer {settings.TONAPI_API_KEY}"} if settings.TONAPI_API_KEY else {}
-    response = await client.get(
-        f"{settings.TONAPI_BASE_URL.rstrip('/')}/v2/accounts/{address}/events",
-        params={"limit": 100, "subject_only": "true"},
-        headers=headers,
-    )
-    response.raise_for_status()
-    payload = response.json()
-    if isinstance(payload, dict) and payload.get("error"):
-        raise RuntimeError(str(payload["error"]))
-
-    events = payload.get("events") if isinstance(payload, dict) else None
-    if not isinstance(events, list):
-        events = []
-
-    transfers: list[ChainTransfer] = []
-    for event in events:
-        if not isinstance(event, dict):
-            continue
-        event_id = event.get("event_id")
-        for action in event.get("actions") or []:
-            if not isinstance(action, dict) or action.get("type") != "JettonTransfer":
-                continue
-            details = action.get("JettonTransfer")
-            if not isinstance(details, dict):
-                continue
-
-            jetton = details.get("jetton") or {}
-            jetton_master = jetton.get("address") if isinstance(jetton, dict) else None
-            if _normalise_ton_address(jetton_master) != _normalise_ton_address(
-                settings.USDT_TON_JETTON_MASTER
-            ):
-                continue
-
-            recipient = details.get("recipient") or {}
-            recipient_address = recipient.get("address") if isinstance(recipient, dict) else None
-            if _normalise_ton_address(recipient_address) != _normalise_ton_address(address):
-                continue
-
-            amount = _decimal_amount(details.get("amount"), (jetton or {}).get("decimals", 6))
-            comment = details.get("comment")
-            memo = comment.strip() if isinstance(comment, str) and comment.strip() else None
-            base_tx = action.get("base_transactions") or []
-            tx_hash = str(base_tx[0]) if base_tx else str(event_id or "")
-
-            if amount is None or amount <= 0 or not tx_hash or not memo:
-                continue
-            transfers.append(
-                ChainTransfer(
-                    network="ton",
-                    tx_hash=tx_hash,
-                    address=address,
-                    memo=memo,
-                    gross_amount=amount,
-                    confirmations=settings.DEPOSIT_MIN_CONFIRMATIONS_TON,
-                )
-            )
-    return transfers
+    """Incoming USDT on the shared TON wallet, read from TON Center API v3."""
+    return [
+        ChainTransfer(
+            network="ton",
+            tx_hash=item["tx_hash"],
+            address=address,
+            memo=item["memo"],
+            gross_amount=item["amount"],
+            confirmations=settings.DEPOSIT_MIN_CONFIRMATIONS_TON,
+        )
+        for item in await toncenter_service.incoming_usdt(client, address)
+    ]
 
 
 async def _btc_tip_height(client: httpx.AsyncClient) -> int:
@@ -549,35 +480,18 @@ async def _process_transfers(
                 deposit.id, deposit.network, deposit.gross_amount_usd, deposit.amount_usd, deposit.tx_hash,
             )
 
-        # Automatic BEP20 sweep: send USDT from the derived address to treasury.
-        if deposit.network == "bnb" and wallet.derivation_index is not None:
-            try:
-                await bep20_sweep_service.sweep_bep20_deposit(session, deposit, wallet)
-            except Exception as exc:
-                logger.warning("deposits.bep20_sweep_failed deposit=%s error=%s", deposit.id, exc)
-
-        # Automatic TRC20 sweep: send USDT from the derived address to treasury.
-        if deposit.network == "trc20" and wallet.derivation_index is not None:
-            try:
-                await trc20_sweep_service.sweep_trc20_deposit(session, deposit, wallet)
-            except Exception as exc:
-                logger.warning("deposits.trc20_sweep_failed deposit=%s error=%s", deposit.id, exc)
-
         notifications.append(
             (advertiser.email, Decimal(deposit.amount_usd or 0), deposit.network, deposit.fee_usd)
         )
 
 
 async def ton_webhook_trigger() -> dict:
-    """Scan only TON wallets — called when TonAPI's webhook notifies us that
-    something happened on the hot wallet, instead of waiting for the next
-    scheduled cycle. Scoped to TON only so a burst of TON notifications never
-    burns TronGrid/MegaNode rate limit budget."""
+    """Scan the TON wallet now, after a TON Center webhook."""
     summary = {"transfers_seen": 0, "deposits_created": 0, "deposits_confirmed": 0, "deposits_credited": 0}
     notifications: list[tuple[str, Decimal, str, Decimal]] = []
     now = datetime.now(UTC)
 
-    async with session_scope() as session:
+    async with _scan_lock, session_scope() as session:
         await wallet_service.sync_all_addresses(session, ("ton",))
         addresses = (
             (await session.execute(select(WalletAddress).where(WalletAddress.network == "ton")))
@@ -586,16 +500,10 @@ async def ton_webhook_trigger() -> dict:
         )
         if not addresses:
             return summary
-
-        try:
-            async with httpx.AsyncClient(timeout=HTTP_TIMEOUT_SECONDS) as client:
-                discovered, _errors = await _network_transfers(client, "ton", addresses)
-        except (httpx.HTTPError, RuntimeError, ValueError) as exc:
-            logger.warning("deposits.ton_webhook_poll_failed error=%s", exc)
-            return summary
-
-        for row in addresses:
-            row.last_scanned_at = now
+        async with httpx.AsyncClient(timeout=HTTP_TIMEOUT_SECONDS) as client:
+            discovered, errors = await _network_transfers(client, "ton", addresses)
+        if errors:
+            summary["scan_error"] = errors[0]
         address_index = {
             ("ton", _normalise_address(row.address), (row.memo or "").lower()): row for row in addresses
         }
@@ -619,7 +527,7 @@ async def deposit_watcher() -> dict:
     notifications: list[tuple[str, Decimal, str, Decimal]] = []
     now = datetime.now(UTC)
 
-    async with session_scope() as session:
+    async with _scan_lock, session_scope() as session:
         # A changed TON_DEPOSIT_ADDRESS applies to every stored row right away.
         await wallet_service.sync_all_addresses(session, ("ton",))
         addresses = (await session.execute(select(WalletAddress))).scalars().all()
@@ -654,6 +562,8 @@ async def deposit_watcher() -> dict:
 
     for email, amount, network, fee in notifications:
         await email_service.send_deposit_confirmed(email, amount=amount, network=network, fee=fee)
+    await paymento_service.process_pending()
+    await sweep_runner.run_pending_sweeps()
     return summary
 
 
@@ -669,7 +579,7 @@ async def verify_deposit_address(advertiser_id: uuid.UUID, network: str) -> dict
     notifications: list[tuple[str, Decimal, str, Decimal]] = []
     now = datetime.now(UTC)
 
-    async with session_scope() as session:
+    async with _scan_lock, session_scope() as session:
         wallet = (
             await session.execute(
                 select(WalletAddress).where(
