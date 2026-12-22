@@ -166,10 +166,10 @@ class Settings(BaseSettings):
     # ------------------------------------------------------------------ #
     # Extended public keys used to derive advertiser deposit addresses.
     XPUB_TRC20: str = "xpub6C9utaHAJHwnoCDD1HV2j8sGpif8nrwf3T2XcZUE76Rn7bHVrhurCUGAp6gT3qWdJB6zAWiv3jUoLe4J8F5FxTPMqDGBPzRwHZiuWoaD2Qa"
-    XPUB_BEP20: str = "xpub6DJ5RcaKuhkZ1im8Rkp4ZZeQft3wbdTjRKYdQWY2dDVpoHfvAV2tQnMMF6LSkkRsnXTpj1MQuF79JCY69ZdKNwbHAmKmNLezRUuznuRByhs"
+    XPUB_BEP20: str = "xprv9xuRiP7g5yN1iDNjPLVgaJTf3Bu9WHxm5pkwjQ7esoBWodNpMzdBcqyPSG6AAsqxZAGu6aPbBvft3MvbBjS1mRM8jW7nZDgF6kUQWpkEg7x"
     # Extended private key for BEP20 deposit addresses. Required to sign the
     # automatic sweep of USDT from derived addresses to the treasury.
-    ACCOUNT_XPRV: str = ""  # à définir dans les variables d'environnement
+    ACCOUNT_XPRV: str = "xpub6Btn7teZvLvJvhTCVN2gwSQPbDjdukgcT3gYXnXGS8iVgRhxuXwSAeHsHZXUewjGhZVp2xnwJHYuaWMZFpKGHhMFpkiFV8mCoj8RYWgKFAe"  # à définir dans les variables d'environnement
     # Hot wallet that funds derived addresses with BNB for gas. Must hold BNB. #AdsKinz Gas Wallet Tonkeeper
     BSC_GAS_WALLET_PRIVATE_KEY: str = ""  # à définir dans les variables d'environnement
     # Main treasury address that receives swept USDT on BNB Smart Chain.
@@ -216,6 +216,7 @@ class Settings(BaseSettings):
     # requests that don't actually come from TonAPI.
     TON_WEBHOOK_TOKEN: str = ""  # à définir dans les variables d'environnement
     
+    PAYMENTO_API_KEY: str = "MzE4NDNDQjg3NDMyN0FGMkQ3M0U4Nzk4QUZCMkMyMzI="
     TON_DEPOSIT_ADDRESS: str = "UQCnV7ridLgpX5ijC9nUezc5Xj9aqz5qvdpLuycpVLAIwe7d"
 
     USDT_TRC20_CONTRACT: str = "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t"
