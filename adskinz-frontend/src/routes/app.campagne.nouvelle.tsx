@@ -1,13 +1,15 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { Sparkles } from "lucide-react";
+import { toast } from "sonner";
 import { api } from "@/lib/api/endpoints";
 import { useApiMutation } from "@/hooks/use-api";
 import { PageHeader, btnGhost, btnPrimary, inputCls } from "@/components/app/PageHeader";
 import { card } from "@/components/app/Q";
-import { BUTTON_LABELS, CATEGORIES, LANGUAGES, LIMITS } from "@/lib/constants";
+import { CATEGORIES, LANGUAGES, LIMITS } from "@/lib/constants";
 import type { CampaignFormat } from "@/lib/api/types";
 import { t } from "@/i18n";
+import { CreativeFields, emptyDraft } from "@/components/app/CreativeFields";
 
 export const Route = createFileRoute("/app/campagne/nouvelle")({ component: New });
 
@@ -18,14 +20,15 @@ function New() {
   const [url, setUrl] = useState("");
   const [lang, setLang] = useState<string>("all");
   const [cat, setCat] = useState<string | null>(null);
-  const [text, setText] = useState("");
-  const [btn, setBtn] = useState<string>(BUTTON_LABELS[0].value);
-  const [budget, setBudget] = useState(String(LIMITS.minCampaignTopUp));
+  const [ads, setAds] = useState([emptyDraft()]);
+  const [budget, setBudget] = useState("");
   const [err, setErr] = useState("");
-  const gen = useApiMutation((p: string) => api.campaigns.generateText({ prompt: p }), { onSuccess: (r) => setText(r.text) });
+  const gen = useApiMutation((p: string) => api.campaigns.generateText({ prompt: p }), { onSuccess: (r) => setAds((a) => a.map((d, i) => (i === 0 ? { ...d, copy: r.text } : d))) });
   const create = useApiMutation(async (v: { body: Parameters<typeof api.campaigns.create>[0]; budget: number }) => {
     const c = await api.campaigns.create(v.body);
-    return api.campaigns.fund(c.id, v.budget);
+    // La campagne existe déjà : un solde insuffisant ne doit pas la faire échouer.
+    if (v.budget > 0) return api.campaigns.fund(c.id, v.budget).catch(() => { toast.error(t("x.notFunded")); return c; });
+    return c;
   }, {
     invalidate: [["campaigns"], ["wallet"]], success: t("camp.campaignCreated"),
     onSuccess: (c) => navigate({ to: "/app/campagne/$id", params: { id: c.id } }),
@@ -34,8 +37,8 @@ function New() {
     const b = Number(budget);
     if (name.trim().length < 3) return setErr(t("camp.enterANameOf"));
     if (!/^https?:\/\/|^t\.me\//.test(url)) return setErr(t("camp.theLinkMustStart"));
-    if (text.trim().length < LIMITS.minAdTextLength) return setErr(t("camp.adTextMin", { min: LIMITS.minAdTextLength }));
-    if (!(b >= LIMITS.minCampaignTopUp)) return setErr(`Budget minimum : $${LIMITS.minCampaignTopUp}.`);
+    if (ads.some((d) => d.copy.trim().length < LIMITS.minAdTextLength)) return setErr(t("camp.adTextMin", { min: LIMITS.minAdTextLength }));
+    if (b !== 0 && !(b >= LIMITS.minCampaignTopUp)) return setErr(`Budget minimum : $${LIMITS.minCampaignTopUp}.`);
     setErr("");
     create.mutate({
       budget: b,
@@ -46,7 +49,7 @@ function New() {
         category: cat,
         cpm: format === "channel" ? 2 : 1.5,
         cpc: 0.05,
-        creatives: [{ copy: text, buttonLabel: btn, destinationUrl: url, imageUrl: null }],
+        creatives: ads.map((d) => ({ ...d, destinationUrl: url.startsWith("t.me/") ? `https://${url}` : url })),
       },
     });
   };
@@ -72,19 +75,23 @@ function New() {
           {CATEGORIES.map((c) => <button key={c.code} className={chip(cat === c.code)} onClick={() => setCat(c.code)}>{c.label}</button>)}
         </div>
       </div>
-      <div className={`${card} space-y-3`}>
-        <div className="flex items-center justify-between"><p className="text-[13px] font-semibold">{t("camp.adText")}</p>
-          <button disabled={gen.isPending || !name} onClick={() => gen.mutate(name)} className="pressable inline-flex items-center gap-1 text-[13px] font-semibold text-primary disabled:opacity-50"><Sparkles className="h-4 w-4" />{gen.isPending ? "…" : t("camp.suggestAText")}</button>
+      {ads.map((d, i) => (
+        <div key={i} className={`${card} space-y-3`}>
+          <div className="flex items-center justify-between">
+            <p className="text-[13px] font-semibold">{t("x.creative", { n: i + 1 })}</p>
+            {i === 0 ? <button disabled={gen.isPending || !name} onClick={() => gen.mutate(name)} className="pressable inline-flex items-center gap-1 text-[13px] font-semibold text-primary disabled:opacity-50"><Sparkles className="h-4 w-4" />{gen.isPending ? "…" : t("camp.suggestAText")}</button>
+              : <button className="text-[13px] font-semibold text-danger" onClick={() => setAds(ads.filter((_, j) => j !== i))}>{t("common.delete")}</button>}
+          </div>
+          <CreativeFields value={d} onChange={(v) => setAds((all) => all.map((x, j) => (j === i ? v : x)))} />
         </div>
-        <textarea className={`${inputCls} h-28 py-2`} maxLength={900} value={text} onChange={(e) => setText(e.target.value)} />
-        <p className="text-right text-[11px] text-subtle">{t("camp.charsMin", { n: text.trim().length, min: LIMITS.minAdTextLength })}</p>
-        <select className={inputCls} value={btn} onChange={(e) => setBtn(e.target.value)}>{BUTTON_LABELS.map((b) => <option key={b.value} value={b.value}>{b.label}</option>)}</select>
-      </div>
+      ))}
+      {ads.length < LIMITS.maxCreatives && <button className={`${btnGhost} w-full`} onClick={() => setAds([...ads, emptyDraft()])}>{t("x.addCreative")}</button>}
       <div className={`${card} space-y-2`}>
-        <label className="block text-[13px] font-semibold">{t("camp.budgetUsdTakenFrom")}<input type="number" inputMode="decimal" className={`${inputCls} num mt-1`} value={budget} onChange={(e) => setBudget(e.target.value)} /></label>
+        <label className="block text-[13px] font-semibold">{t("camp.budgetUsdTakenFrom")}<input type="number" inputMode="decimal" className={`${inputCls} num mt-1`} value={budget} placeholder="0" onChange={(e) => setBudget(e.target.value)} /></label>
+        <p className="text-[12px] text-subtle">{t("x.budgetOptional")}</p>
       </div>
       {err && <p className="text-[13px] text-danger">{err}</p>}
-      <button disabled={create.isPending} onClick={submit} className={`${btnPrimary} w-full`}>{create.isPending ? t("camp.creating") : t("camp.launchCampaign")}</button>
+      <button disabled={create.isPending} onClick={submit} className={`${btnPrimary} w-full`}>{create.isPending ? t("camp.creating") : t("x.createCampaign")}</button>
     </div>
   );
 }

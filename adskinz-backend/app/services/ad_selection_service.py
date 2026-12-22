@@ -336,6 +336,12 @@ async def channel_has_slot(session: AsyncSession, channel: Channel) -> bool:
         now_slot = now.hour * 60 + (now.minute // 30) * 30
         if today_slots and now_slot not in today_slots:
             return False
+        # One ad per chosen start time: nothing more if this half-hour is already used.
+        window_start = now.replace(minute=(now.minute // 30) * 30, second=0, microsecond=0)
+        last = channel.last_ad_posted_at
+        if today_slots and last is not None:
+            if (last if last.tzinfo else last.replace(tzinfo=UTC)) >= window_start:
+                return False
 
     return await ads_posted_today(session, channel.id) < quota
 

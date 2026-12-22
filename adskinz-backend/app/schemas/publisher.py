@@ -46,6 +46,8 @@ def validate_preferred_slots(value: dict[str, list[int]] | None) -> dict[str, li
                 "Preferred slots must be UTC minute-of-day values on a 30-minute grid "
                 "(0 to 1439, in steps of 30)."
             )
+        if len(set(minutes)) > settings.MAX_ADS_PER_DAY:
+            raise ValueError(f"At most {settings.MAX_ADS_PER_DAY} start times per day.")
         cleaned[day] = sorted(set(minutes))
     return cleaned or None
 
@@ -58,7 +60,7 @@ class ChannelCreateRequest(RequestModel):
     name: str = Field(default="", max_length=160)
     public_link: str = Field(alias="publicLink")
     private_invite_link: str = Field(default="", alias="privateLink")
-    admin_username: str = Field(default="", alias="adminUsername", max_length=64)
+    admin_username: str = Field(alias="adminUsername", min_length=1, max_length=64)
     logo_url: str | None = Field(default=None, alias="logoUrl")
     declared_language: str = Field(alias="language")
     max_ads_per_day: int = Field(default=1, alias="maxAdsPerDay")
@@ -102,7 +104,9 @@ class ChannelCreateRequest(RequestModel):
     def _handle(cls, value: str) -> str:
         value = (value or "").strip()
         if not value:
-            return ""
+            raise ValueError("Telegram username or ID of the administrator is required.")
+        if re.fullmatch(r"\d{5,15}", value):
+            return value
         if not value.startswith("@"):
             value = f"@{value}"
         if not re.fullmatch(r"@[A-Za-z0-9_]{4,32}", value):

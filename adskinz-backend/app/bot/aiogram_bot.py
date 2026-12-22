@@ -194,7 +194,8 @@ async def get_admin_usernames(chat_id_or_username: int | str) -> tuple[set[str] 
     except Exception as exc:  # noqa: BLE001
         logger.warning("bot.admin_list_failed chat=%s error=%s", chat_id_or_username, exc)
         return None, str(exc)
-    return {a.user.username.lower() for a in admins if a.user and a.user.username}, None
+    users = [a.user for a in admins if a.user]
+    return {u.username.lower() for u in users if u.username} | {str(u.id) for u in users}, None
 
 
 def _normalise_public_chat(value: str) -> str:

@@ -211,7 +211,7 @@ def _new_creative(payload: CreativeInput, position: int) -> CampaignCreative:
     "/campaigns",
     response_model=CampaignResponse,
     status_code=status.HTTP_201_CREATED,
-    summary="Create a campaign (live immediately, no moderation)",
+    summary="Create a campaign (paused until the advertiser starts it)",
 )
 async def create_campaign(
     payload: CampaignCreateRequest,
@@ -233,7 +233,7 @@ async def create_campaign(
         advertiser_id=advertiser.id,
         name=payload.name,
         format=campaign_format_from_frontend(payload.format),
-        status=CampaignStatus.ACTIVE.value,
+        status=CampaignStatus.PAUSED.value,
         target_language=payload.target_language,
         category=payload.category,
         cpm_bid=payload.cpm_bid,

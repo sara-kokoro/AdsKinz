@@ -8,10 +8,11 @@ import { PageHeader, Section, StatCard, btnGhost, btnPrimary, inputCls } from "@
 import { Q, card } from "@/components/app/Q";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { fmtInt, fmtUsd } from "@/lib/format";
-import { BUTTON_LABELS, LIMITS } from "@/lib/constants";
+import { LIMITS } from "@/lib/constants";
 import { sanitizeAdHtml } from "@/lib/sanitize";
 import type { Campaign } from "@/lib/api/types";
 import { t } from "@/i18n";
+import { CreativeFields, emptyDraft } from "@/components/app/CreativeFields";
 
 export const Route = createFileRoute("/app/campagne/$id")({ component: Detail });
 
@@ -29,15 +30,14 @@ function Detail() {
 function Body({ c }: { c: Campaign }) {
   const inv = [["campaign", c.id], ["campaigns"], ["wallet"]];
   const [amount, setAmount] = useState(String(LIMITS.minCampaignTopUp));
-  const [text, setText] = useState("");
-  const [btn, setBtn] = useState<string>(BUTTON_LABELS[0].value);
+  const [draft, setDraft] = useState(emptyDraft);
   const fund = useApiMutation((a: number) => api.campaigns.fund(c.id, a), { invalidate: inv, success: t("camp.budgetAdded") });
   const status = useApiMutation((s: Campaign["status"]) => api.campaigns.setStatus(c.id, s), { invalidate: inv, success: t("camp.statusUpdated") });
   // Même lien de destination que la campagne par défaut : le backend exige une
   // destinationUrl propre à chaque créatif, pas seulement au niveau de la campagne.
   const add = useApiMutation(
-    () => api.campaigns.addCreative(c.id, { copy: text, buttonLabel: btn, destinationUrl: c.destinationUrl ?? "", imageUrl: null }),
-    { invalidate: inv, success: t("camp.adAdded"), onSuccess: () => setText("") },
+    () => api.campaigns.addCreative(c.id, { ...draft, destinationUrl: c.destinationUrl ?? "" }),
+    { invalidate: inv, success: t("camp.adAdded"), onSuccess: () => setDraft(emptyDraft()) },
   );
   const upd = useApiMutation((v: { kid: string; isActive: boolean }) => api.campaigns.updateCreative(c.id, v.kid, { isActive: v.isActive }), { invalidate: inv });
   const del = useApiMutation((kid: string) => api.campaigns.deleteCreative(c.id, kid), { invalidate: inv, success: t("camp.adDeleted") });
@@ -57,15 +57,17 @@ function Body({ c }: { c: Campaign }) {
             <button className={btnPrimary} disabled={fund.isPending || Number(amount) < LIMITS.minCampaignTopUp} onClick={() => fund.mutate(Number(amount))}>{t("camp.add")}</button>
           </div>
           <div className="mt-3 flex gap-2">
-            {c.status === "active" ? <button className={btnGhost} onClick={() => status.mutate("paused")}>{t("camp.pause")}</button> : <button className={btnGhost} onClick={() => status.mutate("active")}>{t("camp.restart")}</button>}
-            <button className={`${btnGhost} text-danger`} onClick={() => { if (confirm(t("camp.stopTheCampaignThe"))) status.mutate("stopped"); }}>{t("camp.stop")}</button>
+            {c.status === "active" ? <button className={btnGhost} onClick={() => status.mutate("paused")}>{t("camp.pause")}</button> : <button className={btnPrimary} disabled={left <= 0 || status.isPending} onClick={() => status.mutate("active")}>{t("x.start")}</button>}
+            <button className="pressable min-h-11 rounded-xl bg-red-600 px-4 text-[14px] font-semibold text-white" onClick={() => { if (confirm(t("camp.stopTheCampaignThe"))) status.mutate("stopped"); }}>{t("camp.stop")}</button>
           </div>
+          {c.status !== "active" && left <= 0 && <p className="mt-2 text-[12px] text-warning">{t("x.fundToStart")}</p>}
         </Section>
       )}
       <Section title={t("camp.adsCount", { n: c.creatives.length, max: LIMITS.maxCreatives })}>
         <div className="space-y-2">
           {c.creatives.map((k) => (
             <div key={k.id} className={card}>
+              {k.imageUrl && <img src={k.imageUrl} alt="" className="mb-3 max-h-56 w-full rounded-2xl object-cover" />}
               <div className="whitespace-pre-wrap text-[14px]" dangerouslySetInnerHTML={{ __html: sanitizeAdHtml(k.copy) }} />
               <p className="mt-2 inline-block rounded-lg bg-primary/15 px-3 py-1 text-[12px] font-semibold text-primary">{k.buttonLabel}</p>
               <div className="mt-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 text-[12px] text-subtle">
@@ -79,9 +81,8 @@ function Body({ c }: { c: Campaign }) {
           ))}
           {c.creatives.length < LIMITS.maxCreatives && (
             <div className={`${card} space-y-2`}>
-              <textarea className={`${inputCls} h-24 py-2`} placeholder={t("camp.newAdText")} value={text} onChange={(e) => setText(e.target.value)} />
-              <select className={inputCls} value={btn} onChange={(e) => setBtn(e.target.value)}>{BUTTON_LABELS.map((b) => <option key={b.value} value={b.value}>{b.label}</option>)}</select>
-              <button className={btnPrimary} disabled={text.trim().length < LIMITS.minAdTextLength || add.isPending} onClick={() => add.mutate(undefined)}>{t("camp.addTheAd")}</button>
+              <CreativeFields value={draft} onChange={setDraft} />
+              <button className={btnPrimary} disabled={draft.copy.trim().length < LIMITS.minAdTextLength || add.isPending} onClick={() => add.mutate(undefined)}>{t("camp.addTheAd")}</button>
             </div>
           )}
         </div>

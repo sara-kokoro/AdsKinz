@@ -127,6 +127,7 @@ export const api = {
   wallet: {
     get: () => apiFetch<Wallet>("/wallet"),
     ledger: () => apiFetch<LedgerList>("/wallet/ledger"),
+    exchange: (amountUsd: number) => apiFetch<{ fcfaCredited: number }>("/wallet/exchange", { method: "POST", json: { amountUsd } }),
     deposits: () => apiFetch<DepositList>("/billing/deposits"),
     withdrawals: () => apiFetch<WithdrawalList>("/publisher/withdrawals"),
     depositNetworks: () => apiFetch<{ items: { id: string; label: string; asset: string }[] }>("/billing/deposit-networks"),
@@ -161,6 +162,12 @@ export const api = {
       apiFetch<unknown>(`/advertiser/campaigns/${id}/creatives/${kid}`, { method: "DELETE" }),
     generateText: (b: { prompt: string }) =>
       apiFetch<{ copy: string }>("/advertiser/creatives/generate", { method: "POST", json: b }).then((r) => ({ text: r.copy })),
+    uploadImage: async (file: File) => {
+      const r = await apiFetch<{ upload_url: string; public_url: string; content_type: string }>("/advertiser/creatives/upload-url", { method: "POST", json: { contentType: file.type } });
+      const put = await fetch(r.upload_url, { method: "PUT", headers: { "Content-Type": r.content_type }, body: file });
+      if (!put.ok) throw new Error("upload failed");
+      return r.public_url;
+    },
     stats: () => apiFetch<AdvertiserStats>("/advertiser/stats"),
   },
   channels: {
@@ -178,10 +185,10 @@ export const api = {
     lookup: (link: string) => apiFetch<ChannelLookup>(`/publisher/channels/lookup${qs({ link })}`),
     verifyBot: (id: string) => apiFetch<RawChannel>(`/publisher/channels/${id}/verify-bot`, { method: "POST" }).then(toChannel),
     // Le nom est facultatif : s'il manque, le backend prend le nom officiel du canal sur Telegram.
-    create: (b: { publicLink: string; title?: string; adminUsername?: string; language: string; category: string; adsPerDay: number }) =>
+    create: (b: { publicLink: string; title?: string; adminUsername?: string; language: string; category: string; adsPerDay: number; preferredSlots?: Record<string, number[]> | null }) =>
       apiFetch<RawChannel>("/publisher/channels", {
         method: "POST",
-        json: { publicLink: b.publicLink, name: b.title ?? "", adminUsername: b.adminUsername ?? "", language: b.language, category: b.category, maxAdsPerDay: b.adsPerDay },
+        json: { publicLink: b.publicLink, name: b.title ?? "", adminUsername: b.adminUsername ?? "", language: b.language, category: b.category, maxAdsPerDay: b.adsPerDay, preferredSlots: b.preferredSlots ?? null },
       }).then(toChannel),
     // « Supprimer » : la chaîne est archivée (les gains et l'historique restent en base).
     archive: (id: string) => apiFetch<RawChannel>(`/publisher/channels/${id}/archive`, { method: "POST" }).then(toChannel),

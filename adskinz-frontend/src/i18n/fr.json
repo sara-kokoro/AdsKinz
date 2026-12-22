@@ -803,10 +803,10 @@
     "placeholder": "@tonusername",
     "save": "Enregistrer",
     "saved": "Compte enregistré",
-    "invalid": "Pseudo Telegram invalide (4 à 32 caractères : lettres, chiffres, _).",
-    "wizardLabel": "Ton @username Telegram (administrateur du canal)",
+    "invalid": "Entre un @username ou un ID Telegram valide.",
+    "wizardLabel": "Ton @username ou ID Telegram (administrateur du canal)",
     "optional": "Facultatif",
-    "wizardHint": "Renseigne-le à l'avance : dès que @{{bot}} est ajouté au canal, il vérifie que ce compte en est administrateur. Sinon, la chaîne est suspendue et le motif t'est montré.",
+    "wizardHint": "@{{bot}} vérifiera que ce compte est bien administrateur du canal.",
     "summary": "Compte administrateur"
   },
   "arch": {
@@ -815,5 +815,28 @@
     "empty": "Aucune chaîne archivée.",
     "archivedOn": "Supprimée le {{date}}",
     "details": "Voir la fiche"
+  },
+  "x": {
+    "adTime": "Heure de la pub {{n}}",
+    "timesHint": "Choisis seulement le début. Chaque pub reste 24 h. Heures en UTC.",
+    "timesTitle": "Horaires de diffusion",
+    "timesSaved": "Horaires enregistrés",
+    "save": "Enregistrer",
+    "addImage": "Ajouter une image",
+    "uploading": "Envoi en cours",
+    "imageTooBig": "Image trop lourde (5 Mo maximum).",
+    "uploadFailed": "L'image n'a pas pu être envoyée.",
+    "creative": "Créatif {{n}}",
+    "addCreative": "Ajouter un créatif",
+    "budgetOptional": "Facultatif : tu peux créer la campagne maintenant et la financer plus tard.",
+    "createCampaign": "Créer la campagne",
+    "notFunded": "Campagne créée, mais solde insuffisant. Recharge puis finance-la.",
+    "start": "Démarrer",
+    "fundToStart": "Ajoute un budget pour démarrer la campagne.",
+    "exchange": "Échanger en FCFA",
+    "exchanged": "Échange effectué",
+    "earnedAvailable": "Gains disponibles :",
+    "fcfaBalance": "Solde FCFA :",
+    "exchangeSoon": "L'échange sera bientôt disponible."
   }
 }

@@ -803,10 +803,10 @@
     "placeholder": "@yourusername",
     "save": "Save",
     "saved": "Account saved",
-    "invalid": "Invalid Telegram username (4–32 characters: letters, digits, _).",
-    "wizardLabel": "Your Telegram @username (channel administrator)",
+    "invalid": "Enter a valid Telegram @username or ID.",
+    "wizardLabel": "Your Telegram @username or ID (channel admin)",
     "optional": "Optional",
-    "wizardHint": "Enter it ahead of time: as soon as @{{bot}} is added to the channel, it checks that this account is an administrator. If not, the channel is suspended and you're shown the reason.",
+    "wizardHint": "@{{bot}} will check that this account is a channel administrator.",
     "summary": "Administrator account"
   },
   "arch": {
@@ -815,5 +815,28 @@
     "empty": "No archived channels.",
     "archivedOn": "Deleted on {{date}}",
     "details": "View details"
+  },
+  "x": {
+    "adTime": "Ad {{n}} start time",
+    "timesHint": "Pick the start only. Each ad stays 24h. Times are UTC.",
+    "timesTitle": "Posting times",
+    "timesSaved": "Times saved",
+    "save": "Save",
+    "addImage": "Add an image",
+    "uploading": "Uploading",
+    "imageTooBig": "Image too large (5 MB max).",
+    "uploadFailed": "Image upload failed.",
+    "creative": "Creative {{n}}",
+    "addCreative": "Add a creative",
+    "budgetOptional": "Optional: create now, fund later.",
+    "createCampaign": "Create campaign",
+    "notFunded": "Campaign created, but balance too low. Top up, then fund it.",
+    "start": "Start",
+    "fundToStart": "Add budget to start the campaign.",
+    "exchange": "Exchange to FCFA",
+    "exchanged": "Exchanged",
+    "earnedAvailable": "Available earnings:",
+    "fcfaBalance": "FCFA balance:",
+    "exchangeSoon": "Exchange is coming soon."
   }
 }

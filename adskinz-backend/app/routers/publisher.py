@@ -738,9 +738,12 @@ async def update_channel(
         import re as _re
 
         handle = (payload["adminUsername"] or "").strip()
-        if handle and not handle.startswith("@"):
+        if not handle:
+            raise BusinessRuleError("Telegram username or ID of the administrator is required.")
+        is_id = bool(_re.fullmatch(r"\d{5,15}", handle))
+        if not is_id and not handle.startswith("@"):
             handle = f"@{handle}"
-        if handle and not _re.fullmatch(r"@[A-Za-z0-9_]{4,32}", handle):
+        if not is_id and not _re.fullmatch(r"@[A-Za-z0-9_]{4,32}", handle):
             raise BusinessRuleError("Admin username must be a valid Telegram handle.")
         channel.admin_username = handle
 
