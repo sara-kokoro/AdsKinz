@@ -689,16 +689,7 @@
     "badAddress": "This address isn't in the right format for {{net}}.",
     "minWithdraw": "The minimum withdrawal is {{min}}.",
     "withdrawNote": "Minimum {{min}} · USDT on TON or BEP20 · Double-check the address and network.",
-    "memo": "Memo",
-    "memoCopied": "Memo copied",
-    "memoTapToCopy": "Tap to copy the memo",
-    "copyFailed": "Could not copy, select the text manually",
-    "amountUsd": "Amount in USD",
-    "payWith": "Pay with {{coin}}",
-    "paymentoHint": "Minimum {{min}} USD. On the payment page, choose {{coin}}.",
-    "checkPayment": "Check my payment",
-    "paymentCredited": "Payment credited",
-    "paymentPending": "Not confirmed yet"
+    "memo": "Memo"
   },
   "pay": {
     "approveTheTransactionOn": "Approve the transaction on your phone. This page updates by itself.",

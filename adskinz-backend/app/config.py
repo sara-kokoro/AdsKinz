@@ -216,7 +216,6 @@ class Settings(BaseSettings):
     # requests that don't actually come from TonAPI.
     TON_WEBHOOK_TOKEN: str = ""  # à définir dans les variables d'environnement
     
-    PAYMENTO_API_KEY: str = "MzE4NDNDQjg3NDMyN0FGMkQ3M0U4Nzk4QUZCMkMyMzI="
     TON_DEPOSIT_ADDRESS: str = "UQCnV7ridLgpX5ijC9nUezc5Xj9aqz5qvdpLuycpVLAIwe7d"
 
     USDT_TRC20_CONTRACT: str = "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t"
