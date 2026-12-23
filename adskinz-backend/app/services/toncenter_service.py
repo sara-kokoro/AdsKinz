@@ -7,6 +7,7 @@ import hashlib
 import hmac
 import logging
 import time
+import uuid
 from decimal import Decimal
 from typing import Any
 
@@ -15,6 +16,53 @@ import httpx
 from app.config import settings
 
 logger = logging.getLogger(__name__)
+
+# Signing secret of the webhook created at startup (memory only, single worker).
+_webhook_secret = ""
+
+
+def webhook_url() -> str:
+    return f"{settings.PUBLIC_API_BASE_URL.rstrip('/')}/billing/ton-webhook"
+
+
+async def register_webhook() -> str | None:
+    """Delete our previous subscription, create a new one and resume it."""
+    global _webhook_secret
+    if not (settings.TONCENTER_API_KEY and settings.TON_DEPOSIT_ADDRESS):
+        return None
+    base = settings.TONCENTER_WEBHOOKS_URL
+    url = webhook_url()
+    auth = {"X-API-Key": settings.TONCENTER_API_KEY}
+
+    def write() -> dict[str, str]:
+        return {**auth, "Idempotency-Key": str(uuid.uuid4())}
+
+    async with httpx.AsyncClient(timeout=30) as client:
+        listing = await client.get(base, headers=auth, params={"limit": 100})
+        listing.raise_for_status()
+        for sub in listing.json().get("subscriptions", []):
+            if sub.get("url") == url:
+                (await client.delete(f"{base}/{sub['id']}", headers=write())).raise_for_status()
+        created = await client.post(
+            base,
+            headers=write(),
+            json={
+                "url": url,
+                "event_type": "jetton_transfers",
+                "start_mc_seqno": "latest",
+                "addresses": [settings.TON_DEPOSIT_ADDRESS.strip()],
+                "filters": {
+                    "direction": "incoming",
+                    "jetton_masters": [settings.USDT_TON_JETTON_MASTER],
+                },
+            },
+        )
+        created.raise_for_status()
+        data = created.json()
+        _webhook_secret = data["secret"]
+        sub_id = data["subscription"]["id"]
+        (await client.post(f"{base}/{sub_id}/resume", headers=write())).raise_for_status()
+    return sub_id
 
 
 def hash_hex(value: str) -> str:
@@ -133,7 +181,7 @@ async def incoming_usdt(client: httpx.AsyncClient, address: str) -> list[dict]:
 
 def verify_webhook(body: bytes, msg_id: str, timestamp: str, signatures: str) -> bool:
     """Standard Webhooks signature check, as used by TON Center."""
-    secret = settings.TON_WEBHOOK_SECRET
+    secret = _webhook_secret
     if not (secret and msg_id and timestamp.isdigit() and signatures):
         return False
     if abs(time.time() - int(timestamp)) > 300:

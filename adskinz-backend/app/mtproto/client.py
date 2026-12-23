@@ -124,6 +124,13 @@ async def mtproto_status() -> dict:
     }
 
 
+async def client_when_ready() -> Any | None:
+    """Wait for the background start instead of starting a second time."""
+    if _start_task is not None:
+        await asyncio.shield(_start_task)
+    return _client if _started else None
+
+
 async def stop_client() -> None:
     """Cancel any pending start, then disconnect the shared Kurigram client."""
     global _started, _start_task

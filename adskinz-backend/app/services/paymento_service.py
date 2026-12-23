@@ -65,6 +65,20 @@ async def _post(path: str, payload: dict) -> dict:
     return response.json()
 
 
+def ipn_url() -> str:
+    return f"{settings.PUBLIC_API_BASE_URL.rstrip('/')}/billing/paymento-ipn"
+
+
+async def register_ipn() -> bool:
+    """Tell Paymento where to send payment notifications (stored per store)."""
+    if not enabled():
+        return False
+    data = await _post("/payment/settings", {"ipN_URL": ipn_url(), "ipN_Method": 1})
+    if not data.get("success"):
+        raise ConfigurationError(f"Paymento refused the IPN URL: {data.get('message')}")
+    return True
+
+
 async def create_order(advertiser_id: uuid.UUID, network: str, amount: Decimal) -> dict:
     if not enabled():
         raise ConfigurationError("Paymento deposits are not configured.")
@@ -82,7 +96,7 @@ async def create_order(advertiser_id: uuid.UUID, network: str, amount: Decimal) 
             "fiatAmount": str(amount),
             "fiatCurrency": "USD",
             "orderId": str(order_id),
-            "returnUrl": f"{settings.FRONTEND_URL.rstrip('/')}/app/wallet/recharger",
+            "returnUrl": f"{settings.PUBLIC_BASE_URL.rstrip('/')}/app/wallet/recharger",
             "riskSpeed": 1,
         },
     )
@@ -97,7 +111,7 @@ async def create_order(advertiser_id: uuid.UUID, network: str, amount: Decimal) 
                 amount_usd=amount, token=token,
             )
         )
-    return {"payment_url": f"https://pay.paymento.io/{token}"}
+    return {"payment_url": f"https://app.paymento.io/gateway?token={token}"}
 
 
 async def handle_callback(body: bytes, signature: str) -> None:

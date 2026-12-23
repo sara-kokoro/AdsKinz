@@ -57,6 +57,10 @@ BSC_PATH = "m/44'/60'/0'/0/{index}"
 def _assert_configured() -> None:
     if not settings.ACCOUNT_XPRV:
         raise ConfigurationError("BEP20 sweep requires ACCOUNT_XPRV.")
+    from app.services.wallet_service import _derive_bnb
+
+    if _derive_bsc_keypair(settings.ACCOUNT_XPRV, 0)[1] != _derive_bnb(0):
+        raise ConfigurationError("ACCOUNT_XPRV does not match XPUB_BEP20.")
     if not settings.BSC_GAS_WALLET_PRIVATE_KEY:
         raise ConfigurationError("BEP20 sweep requires BSC_GAS_WALLET_PRIVATE_KEY.")
     if not settings.BSC_TREASURY_ADDRESS:

@@ -166,10 +166,10 @@ class Settings(BaseSettings):
     # ------------------------------------------------------------------ #
     # Extended public keys used to derive advertiser deposit addresses.
     XPUB_TRC20: str = "xpub6C9utaHAJHwnoCDD1HV2j8sGpif8nrwf3T2XcZUE76Rn7bHVrhurCUGAp6gT3qWdJB6zAWiv3jUoLe4J8F5FxTPMqDGBPzRwHZiuWoaD2Qa"
-    XPUB_BEP20: str = "xprv9xuRiP7g5yN1iDNjPLVgaJTf3Bu9WHxm5pkwjQ7esoBWodNpMzdBcqyPSG6AAsqxZAGu6aPbBvft3MvbBjS1mRM8jW7nZDgF6kUQWpkEg7x"
+    XPUB_BEP20: str = ""
     # Extended private key for BEP20 deposit addresses. Required to sign the
     # automatic sweep of USDT from derived addresses to the treasury.
-    ACCOUNT_XPRV: str = "xpub6Btn7teZvLvJvhTCVN2gwSQPbDjdukgcT3gYXnXGS8iVgRhxuXwSAeHsHZXUewjGhZVp2xnwJHYuaWMZFpKGHhMFpkiFV8mCoj8RYWgKFAe"  # à définir dans les variables d'environnement
+    ACCOUNT_XPRV: str = ""  # à définir dans les variables d'environnement
     # Hot wallet that funds derived addresses with BNB for gas. Must hold BNB. #AdsKinz Gas Wallet Tonkeeper
     BSC_GAS_WALLET_PRIVATE_KEY: str = ""  # à définir dans les variables d'environnement
     # Main treasury address that receives swept USDT on BNB Smart Chain.
@@ -202,10 +202,18 @@ class Settings(BaseSettings):
     # used for block height, BEP20 balance and transfer-history lookups.
     MEGANODE_API_KEY: str = ""  # à définir dans les variables d'environnement
     MEGANODE_BSC_RPC_URL: str = ""  # à définir dans les variables d'environnement
-    TONCENTER_API_KEY: str = "f355c8138b5f1d7158541863828cdd9693470c25621006e54615bfdee49785ad"  # à définir dans les variables d'environnement
+    TONCENTER_API_KEY: str = ""  # à définir dans les variables d'environnement
     TONCENTER_BASE_URL: str = "https://toncenter.com/api/v2"
-    TONAPI_API_KEY: str = "AGJFFJJMLJ5FP3QAAAAIMS6PPBWCKG24HYCRHIJYKDI5W5UOF5DW7ESKDS3SD5QMYOO4ZQY"  # à définir dans les variables d'environnement
+    TONAPI_API_KEY: str = ""  # à définir dans les variables d'environnement
     TONAPI_BASE_URL: str = "https://tonapi.io"
+    TONCENTER_V3_URL: str = "https://toncenter.com/api/v3"
+    TONCENTER_WEBHOOKS_URL: str = "https://toncenter.com/api/webhooks/v1/subscriptions"
+
+    # Paymento: USDC ETH, USDT ETH, USDT SOL, BTC. Keys: Koyeb variables only.
+    PAYMENTO_API_KEY: str = ""
+    PAYMENTO_SECRET_KEY: str = ""
+    PAYMENTO_BASE_URL: str = "https://api.paymento.io/v1"
+    PAYMENTO_MIN_DEPOSIT_USD: Decimal = Decimal("1.00")
     TONAPI_WEBHOOK_RT_URL: str = "https://rt.tonapi.io"
     # Populated once by scripts/setup_ton_webhook.py — identifies which
     # webhook the TON hot wallet is subscribed under, so re-running the
@@ -332,6 +340,10 @@ class Settings(BaseSettings):
     LOW_BALANCE_ALERT_RATIO: Decimal = Decimal("0.10")
     FRAUD_SCORE_BILLING_THRESHOLD: Decimal = Decimal("0.70")
     SUPPORTED_TRANSLATION_LANGS: str = "en,fr,ru,zh"
+    TRANSLATION_CONCURRENCY: int = 4
+    TRANSLATION_HTTP_TIMEOUT_SECONDS: float = 20.0
+    TRANSLATION_REVIEW_TIMEOUT_SECONDS: float = 30.0
+    TRANSLATION_AI_REVIEW: bool = True
     DEFAULT_WITHDRAWAL_MEMO: str = " Adsversite with AdsKinz"
 
     # ------------------------------------------------------------------ #

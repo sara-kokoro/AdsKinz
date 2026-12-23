@@ -35,17 +35,18 @@ function Crypto() {
   const { lang } = useT();
   // La liste vient du serveur : un réseau configuré apparaît tout seul. Repli sur la liste locale si l'appel échoue.
   const nets = useQuery(q.depositNetworks);
-  const options = nets.data?.items?.length ? nets.data.items : CRYPTO_NETWORKS.map((n) => ({ id: n.id as string, label: n.label as string, asset: n.asset as string }));
+  const options = nets.data?.items?.length ? nets.data.items : CRYPTO_NETWORKS.map((n) => ({ id: n.id as string, label: n.label as string, asset: n.asset as string, provider: undefined as string | undefined, min_deposit: undefined as number | undefined }));
   const [chosen, setChosen] = useState<string | null>(null);
   const net = chosen && options.some((o) => o.id === chosen) ? chosen : (options[0]?.id ?? "ton");
-  const hosted = net === "paymento";
+  const current = options.find((o) => o.id === net);
+  const hosted = current?.provider === "paymento";
   const addr = useQuery({ ...q.depositAddress(net), enabled: !hosted });
   return (
     <div className={`${card} space-y-3`}>
       <select aria-label={t("wallet.network")} className={inputCls} value={net} onChange={(e) => setChosen(e.target.value)}>
         {options.map((n) => <option key={n.id} value={n.id}>{n.label}</option>)}
       </select>
-      {hosted ? <Hosted fr={lang === "fr"} /> : <Q q={addr}>{(a) => (
+      {hosted ? <Hosted key={net} network={net} min={current?.min_deposit ?? 1} fr={lang === "fr"} /> : <Q q={addr}>{(a) => (
         <div className="space-y-3 text-center">
           <div className="mx-auto w-fit rounded-2xl bg-white p-3"><QRCodeSVG value={a.qr_payload || a.address} size={168} /></div>
           <button onClick={() => navigator.clipboard.writeText(a.address).then(() => toast.success(t("wallet.addressCopied")))} className="pressable flex w-full items-center gap-2 rounded-xl bg-background px-3 py-2 text-left font-mono text-[12px]">
@@ -61,26 +62,36 @@ function Crypto() {
 }
 
 // BTC, USDT (Ethereum/Solana) et USDC (Ethereum) : paiement sur la page hébergée Paymento.
-function Hosted({ fr }: { fr: boolean }) {
-  const [amount, setAmount] = useState("10");
+function Hosted({ network, min, fr }: { network: string; min: number; fr: boolean }) {
+  const [amount, setAmount] = useState(String(Math.max(min, 10)));
   const [busy, setBusy] = useState(false);
   const value = Number(amount.replace(",", "."));
   const pay = async () => {
     setBusy(true);
     try {
-      const { url } = await api.wallet.paymentoCheckout(value);
-      window.location.assign(url);
+      const { payment_url } = await api.wallet.paymentoCheckout(network, value);
+      window.location.assign(payment_url);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : fr ? "Paiement indisponible." : "Payment unavailable.");
       setBusy(false);
     }
   };
+  const check = async () => {
+    try {
+      const { credited } = await api.wallet.paymentoCheck();
+      if (credited > 0) toast.success(fr ? "Paiement crédité." : "Payment credited.");
+      else toast(fr ? "Pas encore de paiement confirmé." : "No confirmed payment yet.");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : fr ? "Vérification impossible." : "Check failed.");
+    }
+  };
   return (
     <div className="space-y-3">
       <input aria-label={fr ? "Montant en USD" : "Amount in USD"} inputMode="decimal" className={inputCls} value={amount} onChange={(e) => setAmount(e.target.value)} />
-      <button disabled={busy || !(value >= 1)} onClick={pay} className="pressable w-full rounded-xl bg-primary px-3 py-2 font-semibold text-primary-foreground disabled:opacity-50">
+      <button disabled={busy || !(value >= min)} onClick={pay} className="pressable w-full rounded-xl bg-primary px-3 py-2 font-semibold text-primary-foreground disabled:opacity-50">
         {busy ? "..." : fr ? "Payer en crypto" : "Pay with crypto"}
       </button>
+      <button onClick={check} className="pressable w-full rounded-xl bg-background px-3 py-2 text-[13px]">{fr ? "J’ai payé, vérifier" : "I paid, check now"}</button>
       <p className="text-[12px] text-subtle">{fr ? "Montant en USD. Ton solde est crédité après confirmation sur le réseau." : "Amount in USD. Your balance is credited after network confirmation."}</p>
     </div>
   );

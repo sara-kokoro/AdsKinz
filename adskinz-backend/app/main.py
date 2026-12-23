@@ -11,6 +11,7 @@ if Telegram or Redis is unreachable.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import logging.config
 from collections.abc import AsyncIterator
@@ -127,10 +128,16 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         mtproto_started,
     )
 
+    # Runs after startup: TON Center and Paymento must be able to reach us.
+    from app.services.webhook_setup import setup_webhooks
+
+    webhook_task = asyncio.create_task(setup_webhooks())
+
     try:
         yield
     finally:
         logger.info("adskinz.shutting_down")
+        webhook_task.cancel()
 
         if mtproto_started:
             try:

@@ -107,7 +107,8 @@ def _derive_trc20(index: int) -> str:
 
 
 def _derive_bnb(index: int) -> str:
-    if not settings.XPUB_BEP20:
+    # A private key (xprv) must never be accepted here.
+    if not settings.XPUB_BEP20.startswith("xpub"):
         raise ConfigurationError("BNB deposits are not configured on this instance.")
     return _derive_bsc(settings.XPUB_BEP20, index)
 
