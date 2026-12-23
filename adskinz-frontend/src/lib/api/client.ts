@@ -14,7 +14,7 @@ export class ApiError extends Error {
   }
 }
 
-export const API_BASE: string = (import.meta.env["VITE_API_BASE_URL"] as string | undefined) ?? "";
+export const API_BASE: string = (import.meta.env["VITE_API_BASE_URL"] as string | undefined) ?? "https://api.adskinz.me";
 
 const refreshing: Record<Scope, Promise<boolean> | null> = { user: null, admin: null };
 

@@ -6,7 +6,7 @@ export const Route = createFileRoute("/docs/sdk")({
   component: SdkDocs,
 });
 
-const SNIPPET = `<script src="https://adskinz.com/sdk/kinz-id.js" data-key="TA_CLE_SDK"></script>
+const SNIPPET = `<script src="https://api.adskinz.me/sdk/kinz-id.js" data-key="TA_CLE_SDK"></script>
 <script>
   KinzID.showInterstitial(); // affiche une annonce plein écran
 </script>`;
@@ -25,7 +25,7 @@ function SdkDocs() {
         <ul className="mt-2 list-disc space-y-2 pl-5 text-[15px] text-muted-foreground">
           <li>Affiche une annonce entre deux écrans ou deux parties, jamais au premier chargement.</li>
           <li>Ne clique jamais sur tes propres annonces : les revenus frauduleux sont annulés.</li>
-          <li>Les gains remontent dans ton portefeuille unique, retirables en FCFA ou USDT.</li>
+          <li>Les gains remontent dans ton portefeuille unique. Les retraits sont actuellement disponibles en USDT ; le FCFA et le naira arrivent bientôt.</li>
         </ul>
       </article>
     </PublicShell>
