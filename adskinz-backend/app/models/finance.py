@@ -32,7 +32,7 @@ class Deposit(Base, UUIDPrimaryKeyMixin, TimestampMixin, UpdatedAtMixin):
 
     __tablename__ = "deposits"
     __table_args__ = (
-        CheckConstraint("network IN ('ton','trc20','bnb','btc','usdc_eth','usdt_eth','usdt_sol')", name="network_valid"),
+        CheckConstraint("network IN ('ton','trc20','bnb','eth','btc','usdc_eth','usdt_eth','usdt_sol')", name="network_valid"),
         CheckConstraint(
             "status IN ('awaiting_confirmation', 'confirmed')", name="status_valid"
         ),
@@ -82,7 +82,7 @@ class Deposit(Base, UUIDPrimaryKeyMixin, TimestampMixin, UpdatedAtMixin):
 
     @property
     def network_label(self) -> str:
-        return {"ton": "USDT TON", "trc20": "USDT TRC20", "bnb": "USDT BNB"}.get(
+        return {"ton": "USDT TON", "trc20": "USDT TRC20", "bnb": "USDT BNB", "eth": "USDT ETH"}.get(
             self.network, self.network.upper()
         )
 

@@ -6,7 +6,7 @@ import asyncio
 import logging
 
 from app.config import settings
-from app.services import paymento_service, toncenter_service
+from app.services import toncenter_service
 
 logger = logging.getLogger("adskinz.webhooks")
 
@@ -21,13 +21,6 @@ async def setup_webhooks() -> None:
         lines.append(f"TON Center : {state} - {toncenter_service.webhook_url()}")
     except Exception as exc:  # noqa: BLE001 - never stop the API for this
         lines.append(f"TON Center : ECHEC {exc}")
-
-    try:
-        ok = await paymento_service.register_ipn()
-        state = "actif" if ok else "non configure (PAYMENTO_API_KEY / PAYMENTO_SECRET_KEY)"
-        lines.append(f"Paymento : {state} - {paymento_service.ipn_url()}")
-    except Exception as exc:  # noqa: BLE001
-        lines.append(f"Paymento : ECHEC {exc}")
 
     try:
         from app.services.wallet_service import _derive_bnb
@@ -50,6 +43,6 @@ async def setup_webhooks() -> None:
 
             client = await client_when_ready()
             if client:
-                await client.send_message("me", "\n".join(lines))
+                await client.send_message(settings.WEBHOOK_REPORT_CHAT, "\n".join(lines))
         except Exception:  # noqa: BLE001
             logger.exception("webhooks.saved_message_failed")

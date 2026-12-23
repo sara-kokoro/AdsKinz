@@ -28,8 +28,18 @@ const WARNINGS_FR: Record<string, (fee: number) => string> = {
   ton: () => "Envoie uniquement de l'USDT sur le réseau TON, avec le mémo/commentaire exactement comme affiché. Un dépôt sans mémo ne peut pas être crédité automatiquement.",
   trc20: (fee) => `Envoie uniquement de l'USDT sur le réseau TRON (TRC20). Des frais de réseau de ${fee} USDT sont déduits avant le crédit.`,
   bnb: () => "Envoie uniquement de l'USDT sur le réseau BNB Smart Chain (BEP20). Un autre jeton ou un autre réseau entraîne une perte définitive des fonds.",
+  eth: () => "Envoie uniquement de l'USDT sur le réseau Ethereum (ERC20). Un autre jeton ou un autre réseau entraîne une perte définitive des fonds.",
   btc: () => "Envoie uniquement du Bitcoin (BTC) sur le réseau Bitcoin.",
 };
+
+const NETWORK_NAMES: Record<string, string> = { ton: "TON", trc20: "Tron", bnb: "BNB Chain", eth: "Ethereum" };
+
+// Logo : dépose public/networks/<nom>.svg. Sans fichier, une pastille avec l'initiale s'affiche.
+function Icon({ name }: { name: string }) {
+  const [missing, setMissing] = useState(false);
+  if (missing) return <span className="flex h-5 w-5 items-center justify-center rounded-full bg-card text-[10px] uppercase">{name[0]}</span>;
+  return <img src={`/networks/${name}.svg`} alt="" className="h-5 w-5" onError={() => setMissing(true)} />;
+}
 
 function Crypto() {
   const { lang } = useT();
@@ -41,11 +51,23 @@ function Crypto() {
   const current = options.find((o) => o.id === net);
   const hosted = current?.provider === "paymento";
   const addr = useQuery({ ...q.depositAddress(net), enabled: !hosted });
+  const usdt = options.filter((o) => o.asset === "USDT" && o.provider !== "paymento");
+  const hasBtc = options.some((o) => o.id === "btc");
+  const coin = net === "btc" ? "btc" : "usdt";
+  const tile = (active: boolean) => `pressable flex flex-1 items-center justify-center gap-2 rounded-xl border px-3 py-2 text-[13px] font-semibold ${active ? "border-primary bg-primary/10" : "border-transparent bg-background"}`;
   return (
     <div className={`${card} space-y-3`}>
-      <select aria-label={t("wallet.network")} className={inputCls} value={net} onChange={(e) => setChosen(e.target.value)}>
-        {options.map((n) => <option key={n.id} value={n.id}>{n.label}</option>)}
-      </select>
+      <div className="flex gap-2">
+        <button className={tile(coin === "usdt")} onClick={() => setChosen(usdt[0]?.id ?? "ton")}><Icon name="usdt" />USDT</button>
+        {hasBtc && <button className={tile(coin === "btc")} onClick={() => setChosen("btc")}><Icon name="btc" />Bitcoin</button>}
+      </div>
+      {coin === "usdt" && (
+        <div aria-label={t("wallet.network")} className="grid grid-cols-2 gap-2">
+          {usdt.map((n) => (
+            <button key={n.id} className={tile(net === n.id)} onClick={() => setChosen(n.id)}><Icon name={n.id} />{NETWORK_NAMES[n.id] ?? n.label}</button>
+          ))}
+        </div>
+      )}
       {hosted ? <Hosted key={net} network={net} min={current?.min_deposit ?? 1} fr={lang === "fr"} /> : <Q q={addr}>{(a) => (
         <div className="space-y-3 text-center">
           <div className="mx-auto w-fit rounded-2xl bg-white p-3"><QRCodeSVG value={a.qr_payload || a.address} size={168} /></div>

@@ -113,6 +113,12 @@ def _derive_bnb(index: int) -> str:
     return _derive_bsc(settings.XPUB_BEP20, index)
 
 
+def _derive_eth(index: int) -> str:
+    if not settings.MEGANODE_ETH_RPC_URL:
+        raise ConfigurationError("Ethereum deposits are not configured on this instance.")
+    return _derive_bnb(index)
+
+
 def _derive_btc_network(index: int) -> str:
     if not btc_enabled():
         raise ConfigurationError("Bitcoin deposits are not enabled on this instance.")
@@ -127,6 +133,7 @@ _DERIVERS = {
     "ton": _derive_ton,
     "trc20": _derive_trc20,
     "bnb": _derive_bnb,
+    "eth": _derive_eth,
     "btc": _derive_btc_network,
 }
 SUPPORTED_NETWORKS = tuple(_DERIVERS)
@@ -134,12 +141,8 @@ SUPPORTED_NETWORKS = tuple(_DERIVERS)
 
 def available_networks() -> list[dict[str, str]]:
     """Networks whose settings are filled in right now (probed with index 0)."""
-    from app.services import paymento_service
-
     out: list[dict[str, str]] = []
     for network in SUPPORTED_NETWORKS:
-        if network == "btc" and paymento_service.enabled():
-            continue  # Bitcoin goes through Paymento
         try:
             _DERIVERS[network](0)
         except ConfigurationError:
@@ -154,7 +157,7 @@ def available_networks() -> list[dict[str, str]]:
                 "asset": "BTC" if network == "btc" else "USDT",
             }
         )
-    return out + paymento_service.network_items()
+    return out
 
 
 def derive_address(network: str, index: int) -> str:
@@ -197,7 +200,7 @@ def is_current_memo_format(memo: str | None) -> bool:
 def derivation_path(network: str, index: int) -> str | None:
     if network == "trc20":
         return TRC20_PATH.format(index=index)
-    if network == "bnb":
+    if network in ("bnb", "eth"):
         return BSC_PATH.format(index=index)
     if network == "btc":
         return (
@@ -347,6 +350,7 @@ async def build_deposit_address_response(
         "ton": settings.DEPOSIT_MIN_CONFIRMATIONS_TON,
         "trc20": settings.DEPOSIT_MIN_CONFIRMATIONS_TRC20,
         "bnb": settings.DEPOSIT_MIN_CONFIRMATIONS_BEP20,
+        "eth": settings.DEPOSIT_MIN_CONFIRMATIONS_ETH,
         "btc": settings.DEPOSIT_MIN_CONFIRMATIONS_BTC,
     }.get(network, 1)
 

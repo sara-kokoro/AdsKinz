@@ -202,6 +202,12 @@ class Settings(BaseSettings):
     # used for block height, BEP20 balance and transfer-history lookups.
     MEGANODE_API_KEY: str = ""  # à définir dans les variables d'environnement
     MEGANODE_BSC_RPC_URL: str = ""  # à définir dans les variables d'environnement
+    # Ethereum (USDT ERC20) through MegaNode; same 0x addresses as BEP20.
+    MEGANODE_ETH_RPC_URL: str = ""
+    USDT_ETH_CONTRACT: str = "0xdAC17F958D2ee523a2206206994597C13D831ec7"
+    DEPOSIT_MIN_CONFIRMATIONS_ETH: int = 12
+    # Where the startup report is sent by MTProto: "me" or "@username".
+    WEBHOOK_REPORT_CHAT: str = "me"
     TONCENTER_API_KEY: str = ""  # à définir dans les variables d'environnement
     TONCENTER_BASE_URL: str = "https://toncenter.com/api/v2"
     TONAPI_API_KEY: str = ""  # à définir dans les variables d'environnement

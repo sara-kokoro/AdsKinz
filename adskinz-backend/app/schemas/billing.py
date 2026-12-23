@@ -72,6 +72,7 @@ NETWORK_LABELS: dict[str, str] = {
     "ton": "USDT TON",
     "trc20": "USDT TRC20",
     "bnb": "USDT BNB (BEP20)",
+    "eth": "USDT Ethereum (ERC20)",
     "btc": "Bitcoin (BTC)",
 }
 
@@ -87,6 +88,10 @@ NETWORK_WARNINGS: dict[str, str] = {
     "bnb": (
         "Send USDT on the BNB Smart Chain (BEP20) network only. Sending any other "
         "token or using another network will result in a permanent loss of funds."
+    ),
+    "eth": (
+        "Send USDT on the Ethereum (ERC20) network only. Sending any other token or "
+        "using another network will result in a permanent loss of funds."
     ),
     "btc": (
         "Send Bitcoin (BTC) on the Bitcoin network only. The deposit is credited in "

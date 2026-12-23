@@ -153,12 +153,19 @@ async def _trc20_transfers(client: httpx.AsyncClient, address: str) -> list[Chai
     return transfers
 
 
-async def _bnb_latest_block(client: httpx.AsyncClient) -> int:
+def _evm_chain(network: str) -> tuple[str, str, int]:
+    """(RPC URL, USDT contract, decimals) of an EVM network read through MegaNode."""
+    if network == "eth":
+        return settings.MEGANODE_ETH_RPC_URL, settings.USDT_ETH_CONTRACT, 6
+    return settings.MEGANODE_BSC_RPC_URL, settings.USDT_BEP20_CONTRACT, 18
+
+
+async def _evm_latest_block(client: httpx.AsyncClient, network: str) -> int:
     """BSCTrace/MegaNode speaks standard JSON-RPC 2.0 (POST), not BscScan's
     REST module/action GET style. ``eth_blockNumber`` is unchanged from the
     old proxy call — only the transport and response shape differ."""
     response = await client.post(
-        settings.MEGANODE_BSC_RPC_URL,
+        _evm_chain(network)[0],
         json={"jsonrpc": "2.0", "id": 1, "method": "eth_blockNumber", "params": []},
     )
     response.raise_for_status()
@@ -169,12 +176,15 @@ async def _bnb_latest_block(client: httpx.AsyncClient) -> int:
     return int(latest_raw, 16) if isinstance(latest_raw, str) else 0
 
 
-async def _bnb_transfers(client: httpx.AsyncClient, address: str, latest_block: int) -> list[ChainTransfer]:
+async def _evm_transfers(
+    client: httpx.AsyncClient, network: str, address: str, latest_block: int
+) -> list[ChainTransfer]:
     """BSCTrace/MegaNode equivalent of BscScan's ``tokentx``: the enhanced
     ``nr_getAssetTransfers`` RPC method, filtered server-side to ERC20
     ("20") transfers landing on our address from the USDT BEP20 contract."""
+    rpc_url, contract, default_decimals = _evm_chain(network)
     response = await client.post(
-        settings.MEGANODE_BSC_RPC_URL,
+        rpc_url,
         json={
             "jsonrpc": "2.0",
             "id": 1,
@@ -182,7 +192,10 @@ async def _bnb_transfers(client: httpx.AsyncClient, address: str, latest_block: 
             "params": [
                 {
                     "category": ["20"],
-                    "contractAddresses": [settings.USDT_BEP20_CONTRACT],
+                    "contractAddresses": [contract],
+                    # MegaNode allows at most 100 000 blocks per query.
+                    "fromBlock": hex(max(0, latest_block - 90_000)),
+                    "toBlock": hex(latest_block),
                     "toAddress": address,
                     "order": "desc",
                     "maxCount": "0x3E8",
@@ -202,13 +215,11 @@ async def _bnb_transfers(client: httpx.AsyncClient, address: str, latest_block: 
     for item in result.get("transfers", []):
         if _normalise_address(item.get("to")) != _normalise_address(address):
             continue
-        if _normalise_address(item.get("contractAddress")) != _normalise_address(
-            settings.USDT_BEP20_CONTRACT
-        ):
+        if _normalise_address(item.get("contractAddress")) != _normalise_address(contract):
             continue
         raw_value = item.get("value")
         raw_decimal = item.get("decimal")
-        decimals = _int_maybe_hex(raw_decimal, default=18)
+        decimals = _int_maybe_hex(raw_decimal, default=default_decimals)
         raw_int_value = _int_maybe_hex(raw_value, default=None)
         amount = (
             _decimal_amount(raw_int_value, decimals) if raw_int_value is not None else None
@@ -225,7 +236,7 @@ async def _bnb_transfers(client: httpx.AsyncClient, address: str, latest_block: 
         )
         transfers.append(
             ChainTransfer(
-                network="bnb",
+                network=network,
                 tx_hash=tx_hash,
                 address=address,
                 gross_amount=amount,
@@ -352,21 +363,23 @@ async def _network_transfers(
             except (httpx.HTTPError, RuntimeError, ValueError) as exc:
                 logger.warning("deposits.btc_address_poll_failed address=%s error=%s", address, exc)
                 errors.append(str(exc))
-    elif network == "bnb":
+    elif network in ("bnb", "eth"):
+        if not _evm_chain(network)[0].startswith("https://"):
+            return transfers, [f"MegaNode RPC URL missing for {network} (https://...)"]
         try:
-            latest_block = await _bnb_latest_block(client)
+            latest_block = await _evm_latest_block(client, network)
         except (httpx.HTTPError, RuntimeError, ValueError) as exc:
-            logger.warning("deposits.bnb_latest_block_failed error=%s", exc)
+            logger.warning("deposits.%s_latest_block_failed error=%s", network, exc)
             return transfers, [str(exc)]
         for i, address in enumerate(unique_addresses):
             if i > 0:
                 await asyncio.sleep(0.25)  # stay under MegaNode's free-tier rate limit
             try:
-                transfers.extend(await _bnb_transfers(client, address, latest_block))
+                transfers.extend(await _evm_transfers(client, network, address, latest_block))
             except (httpx.HTTPError, RuntimeError, ValueError) as exc:
                 # One noisy/rate-limited address must not blind the scan to
                 # every other advertiser's deposits in this run.
-                logger.warning("deposits.bnb_address_poll_failed address=%s error=%s", address, exc)
+                logger.warning("deposits.%s_address_poll_failed address=%s error=%s", network, address, exc)
                 errors.append(str(exc))
     return transfers, errors
 
@@ -376,6 +389,7 @@ def _required_confirmations(network: str) -> int:
         "ton": settings.DEPOSIT_MIN_CONFIRMATIONS_TON,
         "trc20": settings.DEPOSIT_MIN_CONFIRMATIONS_TRC20,
         "bnb": settings.DEPOSIT_MIN_CONFIRMATIONS_BEP20,
+        "eth": settings.DEPOSIT_MIN_CONFIRMATIONS_ETH,
         "btc": settings.DEPOSIT_MIN_CONFIRMATIONS_BTC,
     }[network]
 
@@ -532,7 +546,7 @@ async def deposit_watcher() -> dict:
         await wallet_service.sync_all_addresses(session, ("ton",))
         addresses = (await session.execute(select(WalletAddress))).scalars().all()
         summary["wallet_addresses"] = len(addresses)
-        by_network: dict[str, list[WalletAddress]] = {"ton": [], "trc20": [], "bnb": [], "btc": []}
+        by_network: dict[str, list[WalletAddress]] = {"ton": [], "trc20": [], "bnb": [], "eth": [], "btc": []}
         for row in addresses:
             if row.network in by_network:
                 by_network[row.network].append(row)
@@ -572,7 +586,7 @@ async def verify_deposit_address(advertiser_id: uuid.UUID, network: str) -> dict
     instead of waiting up to one scheduler cycle. Same credit/sweep path as
     the batch watcher, scoped to a single wallet so it stays fast and cheap
     enough to call directly from a "Verify" button."""
-    if network not in ("ton", "trc20", "bnb", "btc"):
+    if network not in ("ton", "trc20", "bnb", "eth", "btc"):
         raise ValidationError(f"Unknown network '{network}'.")
 
     summary = {"transfers_seen": 0, "deposits_created": 0, "deposits_confirmed": 0, "deposits_credited": 0}
