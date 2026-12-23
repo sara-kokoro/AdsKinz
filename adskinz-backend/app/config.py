@@ -242,7 +242,7 @@ class Settings(BaseSettings):
     DEPOSIT_MIN_CONFIRMATIONS_BTC: int = 2
 
     # --- Bitcoin deposits (off until an xpub is configured and the flag is on) ---
-    ENABLE_BTC_DEPOSITS: bool = False
+    ENABLE_BTC_DEPOSITS: bool = True
     # Account-level extended PUBLIC key. A BIP84 ``zpub`` gives bech32 (bc1q…)
     # addresses (BTC_ADDRESS_TYPE=p2wpkh); a plain ``xpub`` gives legacy ones
     # (BTC_ADDRESS_TYPE=p2pkh). Never put a private key here.
