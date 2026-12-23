@@ -86,6 +86,11 @@ def _derive_btc(xpub: str, index: int) -> str:
     """
     from bip_utils import Bip44, Bip44Changes, Bip44Coins, Bip84, Bip84Coins
 
+    if settings.BTC_ADDRESS_TYPE != "p2pkh" and xpub.startswith("xpub"):
+        from bip_utils import Base58Decoder, Base58Encoder
+
+        raw = Base58Decoder.CheckDecode(xpub)
+        xpub = Base58Encoder.CheckEncode(bytes.fromhex("04b24746") + raw[4:])  # zpub
     if settings.BTC_ADDRESS_TYPE == "p2pkh":
         ctx = Bip44.FromExtendedKey(xpub, Bip44Coins.BITCOIN)
     else:
@@ -345,7 +350,7 @@ async def build_deposit_address_response(
     session: AsyncSession, advertiser: Advertiser, network: str
 ) -> DepositAddressResponse:
     record = await get_or_create_address(session, advertiser, network)
-    fee = settings.TRC20_DEPOSIT_FEE_USDT if network == "trc20" else Decimal("0.00")
+    fee = {"trc20": settings.TRC20_DEPOSIT_FEE_USDT, "eth": settings.ETH_DEPOSIT_FEE_USDT}.get(network, Decimal("0.00"))
     confirmations = {
         "ton": settings.DEPOSIT_MIN_CONFIRMATIONS_TON,
         "trc20": settings.DEPOSIT_MIN_CONFIRMATIONS_TRC20,
@@ -362,7 +367,7 @@ async def build_deposit_address_response(
         memo=record.memo,
         memo_required=network == "ton",
         qr_payload=_qr_payload(network, record.address, record.memo),
-        min_deposit=settings.BTC_MIN_DEPOSIT_USD if network == "btc" else Decimal("1.00"),
+        min_deposit={"btc": settings.BTC_MIN_DEPOSIT_USD, "eth": settings.ETH_MIN_DEPOSIT_USDT}.get(network, Decimal("1.00")),
         fee_usdt=fee,
         fee_note=(
             f"A {fee} USDT network fee is deducted from every TRC20 deposit."
@@ -391,8 +396,9 @@ async def address_index(session: AsyncSession) -> dict[str, tuple[uuid.UUID, str
 
 def net_credited_amount(network: str, gross: Decimal) -> tuple[Decimal, Decimal]:
     """Split an on-chain amount into ``(net_credited, fee_withheld)``."""
-    if network == "trc20":
-        fee = settings.TRC20_DEPOSIT_FEE_USDT
+    fees = {"trc20": settings.TRC20_DEPOSIT_FEE_USDT, "eth": settings.ETH_DEPOSIT_FEE_USDT}
+    if network in fees:
+        fee = fees[network]
         net = gross - fee
         if net <= 0:
             return Decimal("0.00"), gross

@@ -11,7 +11,7 @@ from sqlalchemy import or_, select
 from app.config import settings
 from app.database import session_scope
 from app.models.finance import Bep20Sweep, Deposit, Trc20Sweep, WalletAddress
-from app.services import bep20_sweep_service, trc20_sweep_service
+from app.services import bep20_sweep_service, eth_sweep_service, trc20_sweep_service
 
 logger = logging.getLogger(__name__)
 _lock = asyncio.Lock()  # one sweep at a time: the gas wallet has a single nonce
@@ -24,6 +24,7 @@ async def run_pending_sweeps() -> None:
     async with _lock:
         jobs = (
             ("bnb", settings.ENABLE_BEP20_SWEEP, Bep20Sweep, bep20_sweep_service.sweep_bep20_deposit),
+            ("eth", settings.ENABLE_ETH_SWEEP, Bep20Sweep, eth_sweep_service.sweep_eth_deposit),
             ("trc20", settings.ENABLE_TRC20_SWEEP, Trc20Sweep, trc20_sweep_service.sweep_trc20_deposit),
         )
         for network, is_on, model, sweep in jobs:

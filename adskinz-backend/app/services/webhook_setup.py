@@ -22,17 +22,29 @@ async def setup_webhooks() -> None:
     except Exception as exc:  # noqa: BLE001 - never stop the API for this
         lines.append(f"TON Center : ECHEC {exc}")
 
-    try:
-        from app.services.wallet_service import _derive_bnb
+    from app.services import wallet_service
 
-        lines.append(f"BEP20 : adresse index 0 = {_derive_bnb(0)}")
-        if settings.ENABLE_BEP20_SWEEP:
-            from app.services import bep20_sweep_service
+    # Says why a network is missing from the top-up page.
+    for network in wallet_service.SUPPORTED_NETWORKS:
+        try:
+            lines.append(f"{network} : actif, index 0 = {wallet_service.derive_address(network, 0)}")
+        except Exception as exc:  # noqa: BLE001
+            lines.append(f"{network} : INACTIF - {exc}")
 
-            bep20_sweep_service._assert_configured()
-            lines.append("BEP20 sweep : xpub et xprv correspondent")
-    except Exception as exc:  # noqa: BLE001
-        lines.append(f"BEP20 : ERREUR {exc}")
+    from app.services import bep20_sweep_service, eth_sweep_service
+
+    for name, enabled, check in (
+        ("BEP20", settings.ENABLE_BEP20_SWEEP, bep20_sweep_service._assert_configured),
+        ("ETH", settings.ENABLE_ETH_SWEEP, eth_sweep_service.assert_configured),
+    ):
+        if not enabled:
+            lines.append(f"Sweep {name} : desactive")
+            continue
+        try:
+            check()
+            lines.append(f"Sweep {name} : pret")
+        except Exception as exc:  # noqa: BLE001
+            lines.append(f"Sweep {name} : ERREUR {exc}")
 
     for line in lines:
         logger.info(line)

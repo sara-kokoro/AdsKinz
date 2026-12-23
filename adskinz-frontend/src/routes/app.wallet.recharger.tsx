@@ -28,7 +28,7 @@ const WARNINGS_FR: Record<string, (fee: number) => string> = {
   ton: () => "Envoie uniquement de l'USDT sur le réseau TON, avec le mémo/commentaire exactement comme affiché. Un dépôt sans mémo ne peut pas être crédité automatiquement.",
   trc20: (fee) => `Envoie uniquement de l'USDT sur le réseau TRON (TRC20). Des frais de réseau de ${fee} USDT sont déduits avant le crédit.`,
   bnb: () => "Envoie uniquement de l'USDT sur le réseau BNB Smart Chain (BEP20). Un autre jeton ou un autre réseau entraîne une perte définitive des fonds.",
-  eth: () => "Envoie uniquement de l'USDT sur le réseau Ethereum (ERC20). Un autre jeton ou un autre réseau entraîne une perte définitive des fonds.",
+  eth: (fee) => `Envoie uniquement de l'USDT sur le réseau Ethereum (ERC20). Des frais de ${fee} USDT sont déduits, et un dépôt sous le minimum affiché n'est pas crédité.`,
   btc: () => "Envoie uniquement du Bitcoin (BTC) sur le réseau Bitcoin.",
 };
 
@@ -37,8 +37,8 @@ const NETWORK_NAMES: Record<string, string> = { ton: "TON", trc20: "Tron", bnb: 
 // Logo : dépose public/networks/<nom>.svg. Sans fichier, une pastille avec l'initiale s'affiche.
 function Icon({ name }: { name: string }) {
   const [missing, setMissing] = useState(false);
-  if (missing) return <span className="flex h-5 w-5 items-center justify-center rounded-full bg-card text-[15px] uppercase">{name[0]}</span>;
-  return <img src={`/networks/${name}.png`} alt="" className="h-5 w-5" onError={() => setMissing(true)} />;
+  if (missing) return <span className="flex h-5 w-5 items-center justify-center rounded-full bg-card text-[10px] uppercase">{name[0]}</span>;
+  return <img src={`/networks/${name}.svg`} alt="" className="h-5 w-5" onError={() => setMissing(true)} />;
 }
 
 function Crypto() {

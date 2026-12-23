@@ -428,6 +428,8 @@ async def _process_transfers(
             await session.execute(select(Deposit).where(Deposit.tx_hash == transfer.tx_hash))
         ).scalar_one_or_none()
         if deposit is None:
+            if transfer.network == "eth" and transfer.gross_amount < settings.ETH_MIN_DEPOSIT_USDT:
+                continue
             net_amount, fee = wallet_service.net_credited_amount(
                 transfer.network, transfer.gross_amount
             )

@@ -206,6 +206,12 @@ class Settings(BaseSettings):
     MEGANODE_ETH_RPC_URL: str = ""
     USDT_ETH_CONTRACT: str = "0xdAC17F958D2ee523a2206206994597C13D831ec7"
     DEPOSIT_MIN_CONFIRMATIONS_ETH: int = 12
+    ETH_DEPOSIT_FEE_USDT: Decimal = Decimal("1.80")
+    ETH_MIN_DEPOSIT_USDT: Decimal = Decimal("3.00")
+    ENABLE_ETH_SWEEP: bool = False
+    ETH_GAS_WALLET_PRIVATE_KEY: str = ""
+    ETH_TREASURY_ADDRESS: str = ""
+    ETH_MAX_GAS_GWEI: int = 20
     # Where the startup report is sent by MTProto: "me" or "@username".
     WEBHOOK_REPORT_CHAT: str = "me"
     TONCENTER_API_KEY: str = ""  # à définir dans les variables d'environnement
@@ -321,7 +327,7 @@ class Settings(BaseSettings):
     WITHDRAWAL_COOLDOWN_HOURS: int = 48
     POST_LIFETIME_HOURS: int = 24
     PLATFORM_COMMISSION_RATE: Decimal = Decimal("0.45")  # part plateforme ; l'éditeur garde 55 %
-    TRC20_DEPOSIT_FEE_USDT: Decimal = Decimal("3.25")
+    TRC20_DEPOSIT_FEE_USDT: Decimal = Decimal("1.80")
     ACCOUNT_XPRV_TRC20: str = ""  # à définir dans les variables d'environnement
     TRC_GAS_WALLET_PRIVATE_KEY: str = ""  # à définir dans les variables d'environnement
     TRC_TREASURY_ADDRESS: str = "TGuwVYkbp4GEG85cmHFc3FtpHRTfHcnBRh"

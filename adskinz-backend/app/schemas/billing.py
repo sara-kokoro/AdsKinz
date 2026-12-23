@@ -90,7 +90,9 @@ NETWORK_WARNINGS: dict[str, str] = {
         "token or using another network will result in a permanent loss of funds."
     ),
     "eth": (
-        "Send USDT on the Ethereum (ERC20) network only. Sending any other token or "
+        f"Send USDT on the Ethereum (ERC20) network only. A fee of {settings.ETH_DEPOSIT_FEE_USDT} "
+        f"USDT is deducted, and deposits under {settings.ETH_MIN_DEPOSIT_USDT} USDT are not credited. "
+        "Sending any other token or "
         "using another network will result in a permanent loss of funds."
     ),
     "btc": (
