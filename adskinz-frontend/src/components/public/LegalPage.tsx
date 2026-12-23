@@ -47,28 +47,34 @@ const TERMS: Item[] = [
       "Pour être éligible à la diffusion publicitaire, une chaîne doit compter au minimum 500 abonnés, vérifiés en temps réel auprès de Telegram, et désigner @adskinzbot comme administrateur avec les droits de publication et de suppression de messages. Une chaîne qui repasse sous ce seuil est automatiquement suspendue.",
       "Après validation, une chaîne entre dans une période de confiance de 72 heures durant laquelle la diffusion est limitée à une publicité par jour, avant de passer en diffusion normale (jusqu'à trois publicités par jour).",
       "Les Mini Apps intègrent les publicités interstitielles via le kit de développement Kinz-ID fourni par AdsKinz. L'éditeur est responsable de la bonne intégration de ce kit et du respect, par sa Mini App, des règles de la plateforme Telegram.",
-      "Les gains générés par une chaîne ou une Mini App sont crédités sur le solde gagné du compte de l'éditeur.",
+      "Les gains générés par une chaîne ou une Mini App sont crédités sur le solde gagné du compte de l'éditeur, selon la répartition de revenus définie à l'article 6.",
     ],
   },
   {
-    h: "6. Portefeuille, dépôts et retraits",
+    h: "6. Répartition des revenus",
+    p: [
+      "Sur chaque diffusion publicitaire rémunérée, AdsKinz conserve une commission de 45 % ; le solde, soit 55 %, est crédité à l'éditeur dont le support a diffusé l'annonce. Ce taux peut évoluer ; le taux applicable est celui en vigueur au moment de la diffusion facturée.",
+    ],
+  },
+  {
+    h: "7. Portefeuille, dépôts et retraits",
     p: [
       "Le portefeuille de chaque compte distingue deux soldes. Le solde déposé correspond aux sommes rechargées par l'utilisateur ; il sert exclusivement à financer des campagnes ou un abonnement Premium et n'est en aucun cas retirable. Le solde gagné correspond aux gains d'éditeur et aux commissions de parrainage ; il peut être retiré ou réutilisé pour financer des campagnes.",
       "Lorsqu'une dépense est effectuée, le solde déposé est utilisé en priorité, puis le solde gagné. Lorsqu'une campagne est remboursée, le remboursement est réparti au prorata de la façon dont elle avait été financée, afin qu'un dépôt ne devienne jamais retirable par ce biais.",
       "Les recharges s'effectuent en USDT, sur les réseaux TON, TRC20 ou BEP20. Aucun montant minimum n'est imposé par AdsKinz pour recharger son solde, sous réserve des minimums techniques et frais propres à chaque réseau crypto, indiqués au moment du dépôt. Le paiement par carte bancaire et par PayPal sera proposé prochainement.",
-      "Les retraits s'effectuent en USDT sur le réseau TON uniquement, vers une adresse fournie par l'utilisateur, sous réserve d'un montant minimum actuellement fixé à 10 $ et d'un délai de traitement pouvant aller jusqu'à 48 heures. Le droit au retrait n'est ouvert qu'une fois la première chaîne de l'éditeur approuvée, avec un délai de carence de 72 heures après cette approbation. Les retraits en FCFA et en naira ne sont pas encore disponibles et seront proposés ultérieurement.",
+      "Les retraits sont actuellement disponibles en USDT sur le réseau TON, vers une adresse fournie par l'utilisateur, à partir de 10 $, avec un délai de traitement pouvant aller jusqu'à 48 heures. Les retraits en FCFA et en naira seront proposés prochainement. Le droit au retrait n'est ouvert qu'une fois la première chaîne de l'éditeur approuvée, avec un délai de carence de 72 heures après cette approbation.",
       "AdsKinz n'est ni une banque, ni un établissement de monnaie électronique, ni un prestataire de services sur actifs numériques au sens d'une réglementation spécifique. Les soldes du portefeuille ne génèrent aucun intérêt et ne constituent pas un dépôt bancaire garanti.",
     ],
   },
   {
-    h: "7. Parrainage et abonnement Premium",
+    h: "8. Parrainage et abonnement Premium",
     p: [
       "Chaque utilisateur peut parrainer d'autres utilisateurs au moyen d'un lien ou d'un code personnel. Un éditeur perçoit une commission de 3 % sur les gains de ses filleuls ; un annonceur perçoit une commission de 5 % sur les dépôts de ses filleuls. Ces commissions sont créditées sur le solde gagné du parrain.",
       "L'abonnement Premium annonceur, au tarif de 9,99 $ pour 30 jours, donne accès à un badge distinctif et, lorsque la fonctionnalité sera disponible, à la génération assistée par IA de visuels publicitaires. Le renouvellement n'est pas automatique sauf activation expresse de cette option par l'utilisateur, qui peut la désactiver à tout moment ; aucun remboursement au prorata n'est accordé en cas de résiliation en cours de période.",
     ],
   },
   {
-    h: "8. Contenu autorisé et usages interdits",
+    h: "9. Contenu autorisé et usages interdits",
     p: [
       "Tout contenu diffusé sur AdsKinz, qu'il s'agisse d'un créatif publicitaire, du nom ou de la description d'une chaîne ou d'une Mini App, doit être licite, conforme aux conditions d'utilisation de Telegram et respectueux des présentes Conditions.",
     ],
@@ -82,14 +88,14 @@ const TERMS: Item[] = [
     ],
   },
   {
-    h: "9. Suspension et résiliation",
+    h: "10. Suspension et résiliation",
     p: [
       "AdsKinz peut suspendre ou clôturer un compte, une campagne, une chaîne ou une Mini App, à tout moment, en cas de manquement aux présentes Conditions, de fraude avérée ou suspectée, ou sur demande d'une autorité compétente. Les sommes correspondant au solde déposé restant, hors litige en cours, peuvent faire l'objet d'un remboursement sur demande motivée adressée à l'assistance.",
       "Tu peux cesser d'utiliser le Service à tout moment. La clôture d'un compte n'éteint pas les obligations déjà nées, notamment le paiement de sommes dues ou la restitution de gains perçus de façon frauduleuse.",
     ],
   },
   {
-    h: "10. Responsabilité et garanties",
+    h: "11. Responsabilité et garanties",
     p: [
       "Le Service est fourni « en l'état ». AdsKinz ne garantit pas une disponibilité ininterrompue, l'absence d'erreurs, ni un niveau de revenus publicitaires déterminé pour les éditeurs ou un niveau de performance déterminé pour les campagnes des annonceurs.",
       "Les crypto-monnaies acceptées sur AdsKinz sont soumises à une volatilité de marché et à des risques techniques propres à leurs réseaux respectifs (congestion, frais, irréversibilité des transactions). AdsKinz ne peut être tenue responsable des pertes résultant de l'envoi d'une transaction vers une adresse ou un réseau erroné par l'utilisateur, ni des fluctuations de valeur entre le moment d'un dépôt et son utilisation.",
@@ -97,19 +103,19 @@ const TERMS: Item[] = [
     ],
   },
   {
-    h: "11. Modification des Conditions",
+    h: "12. Modification des Conditions",
     p: [
       "AdsKinz peut modifier les présentes Conditions à tout moment. Toute modification substantielle sera signalée sur le Service avec une date de mise à jour. La poursuite de l'utilisation du Service après l'entrée en vigueur d'une modification vaut acceptation de celle-ci.",
     ],
   },
   {
-    h: "12. Droit applicable et litiges",
+    h: "13. Droit applicable et litiges",
     p: [
       "Les présentes Conditions sont régies par le droit togolais. À défaut de résolution amiable dans un délai raisonnable, tout litige relatif à leur validité, leur interprétation ou leur exécution relève de la compétence des juridictions togolaises, sous réserve des dispositions impératives éventuellement applicables dans le pays de résidence de l'utilisateur consommateur.",
     ],
   },
   {
-    h: "13. Contact",
+    h: "14. Contact",
     p: [
       "Pour toute question relative aux présentes Conditions, tu peux contacter l'assistance AdsKinz depuis la rubrique Aide de ton compte, ou par les canaux de support indiqués sur le site.",
     ],

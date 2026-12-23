@@ -27,7 +27,7 @@ function Withdraw() {
       <PageHeader title={t("landing.walletWithdraw")} backTo="/app/wallet" />
       <Q q={w}>{(d) => {
         const max = d.availableBalance;
-        const min = d.minimum;
+        const min = 10;
         const ok = d.eligible && n >= min && n <= max && (network === "ton" ? /^U[Qf][A-Za-z0-9_-]{10,}$/.test(address.trim()) : /^0x[a-fA-F0-9]{40}$/.test(address.trim()));
         return (
           <div className={`${card} space-y-3`}>
