@@ -37,7 +37,7 @@ const NETWORK_NAMES: Record<string, string> = { ton: "TON", trc20: "Tron", bnb: 
 // Logo : dépose public/networks/<nom>.svg. Sans fichier, une pastille avec l'initiale s'affiche.
 function Icon({ name }: { name: string }) {
   const [missing, setMissing] = useState(false);
-  if (missing) return <span className="flex h-5 w-5 items-center justify-center rounded-full bg-card text-[10px] uppercase">{name[0]}</span>;
+  if (missing) return <span className="flex h-5 w-5 items-center justify-center rounded-full bg-card text-[15px] uppercase">{name[0]}</span>;
   return <img src={`/networks/${name}.png`} alt="" className="h-5 w-5" onError={() => setMissing(true)} />;
 }
 
