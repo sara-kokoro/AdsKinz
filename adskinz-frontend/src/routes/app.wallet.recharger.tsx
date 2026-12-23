@@ -38,7 +38,7 @@ const NETWORK_NAMES: Record<string, string> = { ton: "TON", trc20: "Tron", bnb: 
 function Icon({ name }: { name: string }) {
   const [missing, setMissing] = useState(false);
   if (missing) return <span className="flex h-5 w-5 items-center justify-center rounded-full bg-card text-[10px] uppercase">{name[0]}</span>;
-  return <img src={`/networks/${name}.svg`} alt="" className="h-5 w-5" onError={() => setMissing(true)} />;
+  return <img src={`/networks/${name}.png`} alt="" className="h-5 w-5" onError={() => setMissing(true)} />;
 }
 
 function Crypto() {
