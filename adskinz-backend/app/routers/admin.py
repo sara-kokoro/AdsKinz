@@ -1481,3 +1481,64 @@ async def block_account(
     return MessageResponse(
         message="Account blocked." if payload.blocked else "Account unblocked."
     )
+
+
+_sweep_tasks: set = set()
+
+
+@router.get("/sweeps", summary="Deposits not yet swept to the treasury")
+async def list_sweeps(admin: CurrentAdminDep, session: SessionDep) -> dict:
+    from sqlalchemy import or_, select
+
+    from app.config import settings
+    from app.models.finance import Bep20Sweep, Deposit, Trc20Sweep
+    from app.services import btc_sweep_service, sweep_runner
+
+    items = []
+    for network, model in (("bnb", Bep20Sweep), ("eth", Bep20Sweep), ("trc20", Trc20Sweep)):
+        rows = await session.execute(
+            select(Deposit, model.status, model.error)
+            .outerjoin(model, model.deposit_id == Deposit.id)
+            .where(
+                Deposit.network == network,
+                Deposit.credited.is_(True),
+                or_(model.id.is_(None), model.status != "swept"),
+            )
+            .limit(50)
+        )
+        items += [
+            {
+                "id": str(deposit.id),
+                "network": network,
+                "amountUsd": float(deposit.gross_amount_usd or 0),
+                "status": state or "pending",
+                "error": error,
+            }
+            for deposit, state, error in rows.all()
+        ]
+    btc = {"enabled": settings.ENABLE_BTC_SWEEP, "thresholdUsd": float(settings.BTC_SWEEP_MIN_USD)}
+    try:
+        btc.update(await btc_sweep_service.status())
+        btc["error"] = sweep_runner.last_error("btc")
+    except Exception as exc:  # noqa: BLE001
+        btc["error"] = str(exc)
+    return {"items": items, "btc": btc}
+
+
+@router.post("/sweeps/run", summary="Retry every unfinished sweep now")
+async def run_sweeps(admin: CurrentAdminDep, session: SessionDep) -> dict:
+    import asyncio
+
+    from sqlalchemy import update
+
+    from app.models.finance import Bep20Sweep, Trc20Sweep
+    from app.services import sweep_runner
+
+    for model in (Bep20Sweep, Trc20Sweep):
+        await session.execute(update(model).where(model.status == "failed").values(status="pending"))
+    await session.commit()
+    # In the background: waiting for confirmations can take minutes.
+    task = asyncio.create_task(sweep_runner.run_pending_sweeps())
+    _sweep_tasks.add(task)
+    task.add_done_callback(_sweep_tasks.discard)
+    return {"started": True}

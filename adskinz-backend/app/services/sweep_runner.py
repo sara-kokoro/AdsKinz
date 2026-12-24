@@ -11,10 +11,11 @@ from sqlalchemy import or_, select
 from app.config import settings
 from app.database import session_scope
 from app.models.finance import Bep20Sweep, Deposit, Trc20Sweep, WalletAddress
-from app.services import bep20_sweep_service, eth_sweep_service, trc20_sweep_service
+from app.services import bep20_sweep_service, btc_sweep_service, eth_sweep_service, trc20_sweep_service
 
 logger = logging.getLogger(__name__)
 _lock = asyncio.Lock()  # one sweep at a time: the gas wallet has a single nonce
+_last_error: dict[str, str | None] = {"btc": None}
 RETRY_AFTER = timedelta(minutes=15)
 
 
@@ -22,6 +23,13 @@ async def run_pending_sweeps() -> None:
     if _lock.locked():
         return
     async with _lock:
+        if settings.ENABLE_BTC_SWEEP:
+            try:
+                await btc_sweep_service.sweep()
+                _last_error["btc"] = None
+            except Exception as exc:  # noqa: BLE001
+                _last_error["btc"] = str(exc)
+                logger.warning("btc.sweep_failed error=%s", exc)
         jobs = (
             ("bnb", settings.ENABLE_BEP20_SWEEP, Bep20Sweep, bep20_sweep_service.sweep_bep20_deposit),
             ("eth", settings.ENABLE_ETH_SWEEP, Bep20Sweep, eth_sweep_service.sweep_eth_deposit),
@@ -71,3 +79,7 @@ async def run_pending_sweeps() -> None:
                         await sweep(session, deposit, wallet)
                 except Exception as exc:  # noqa: BLE001
                     logger.warning("sweep.failed deposit=%s error=%s", deposit_id, exc)
+
+
+def last_error(network: str) -> str | None:
+    return _last_error.get(network)

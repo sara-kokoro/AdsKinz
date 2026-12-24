@@ -6,7 +6,7 @@ export const Route = createFileRoute("/docs/sdk")({
   component: SdkDocs,
 });
 
-const SNIPPET = `<script src="https://api.adskinz.me/sdk/kinz-id.js" data-key="TA_CLE_SDK"></script>
+const SNIPPET = `<script src="https://adskinz.com/sdk/kinz-id.js" data-key="TA_CLE_SDK"></script>
 <script>
   KinzID.showInterstitial(); // affiche une annonce plein écran
 </script>`;

@@ -237,6 +237,8 @@ export const api = {
     queueCampaigns: (page = 1) => apiFetch<QueueResponse<QueueCampaign>>(`/admin/queue/campaigns${qs({ page })}`, A),
     queueChannels: (page = 1) => apiFetch<QueueResponse<QueueChannel>>(`/admin/queue/channels${qs({ page })}`, A),
     queueMiniApps: (page = 1) => apiFetch<QueueResponse<QueueMiniApp>>(`/admin/queue/mini-apps${qs({ page })}`, A),
+    sweeps: () => apiFetch<{ items: { id: string; network: string; amountUsd: number; status: string; error: string | null }[]; btc: { enabled: boolean; thresholdUsd: number; pendingUsd?: number; outputs?: number; error: string | null } }>("/admin/sweeps", A),
+    runSweeps: () => apiFetch<{ started: boolean }>("/admin/sweeps/run", { ...A, method: "POST" }),
     queueWithdrawals: (status: "pending" | "approved" = "pending", page = 1) =>
       apiFetch<QueueResponse<QueueWithdrawal>>(`/admin/queue/withdrawals${qs({ status, page })}`, A),
     approve: (kind: "campaigns" | "channels" | "mini-apps" | "withdrawals", id: string) =>

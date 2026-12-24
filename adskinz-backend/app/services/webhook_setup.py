@@ -31,11 +31,12 @@ async def setup_webhooks() -> None:
         except Exception as exc:  # noqa: BLE001
             lines.append(f"{network} : INACTIF - {exc}")
 
-    from app.services import bep20_sweep_service, eth_sweep_service
+    from app.services import bep20_sweep_service, btc_sweep_service, eth_sweep_service
 
     for name, enabled, check in (
         ("BEP20", settings.ENABLE_BEP20_SWEEP, bep20_sweep_service._assert_configured),
         ("ETH", settings.ENABLE_ETH_SWEEP, eth_sweep_service.assert_configured),
+        ("BTC", settings.ENABLE_BTC_SWEEP, btc_sweep_service.assert_configured),
     ):
         if not enabled:
             lines.append(f"Sweep {name} : desactive")

@@ -16,6 +16,7 @@ function Finances() {
   return (
     <>
       <PageHeader title="Finances" subtitle="Revenus, commission et trésorerie" />
+      <Sweeps />
       <Tabs value={period} onChange={setPeriod} items={[{ id: "today", label: "Aujourd'hui" }, { id: "week", label: "7 jours" }, { id: "month", label: "Mois" }, { id: "year", label: "Année" }]} />
       <Q q={q}>
         {(d) => {
@@ -63,6 +64,44 @@ function Finances() {
         }}
       </Q>
     </>
+  );
+}
+
+function Sweeps() {
+  const q = useQuery({ queryKey: ["admin", "sweeps"], queryFn: () => api.admin.sweeps(), refetchInterval: 30_000 });
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const run = async () => {
+    setBusy(true);
+    try {
+      await api.admin.runSweeps();
+      setMessage("Relance démarrée. La liste se met à jour toutes les 30 secondes.");
+      await q.refetch();
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : "La relance a échoué.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Section title="Sweeps non faits">
+      <Q q={q}>
+        {(d) => (
+          <div className={`${card} space-y-3 text-[13px]`}>
+            <p>Bitcoin en attente : <b className="num">{fmtUsd(d.btc.pendingUsd ?? 0)}</b> sur {fmtUsd(d.btc.thresholdUsd)} ({d.btc.enabled ? "activé" : "désactivé"})</p>
+            {d.btc.error && <p className="break-words text-danger">{d.btc.error}</p>}
+            {d.items.length === 0 ? <Empty text="Aucun dépôt USDT en attente." /> : d.items.map((i) => (
+              <div key={i.id} className="border-t border-border pt-2">
+                <p>{i.network.toUpperCase()} · <span className="num">{fmtUsd(i.amountUsd)}</span> · {i.status === "failed" ? "échec" : "en attente"}</p>
+                {i.error && <p className="break-words text-[11px] text-subtle">{i.error}</p>}
+              </div>
+            ))}
+            <button onClick={run} disabled={busy} className="pressable gradient-brand w-full rounded-xl px-3 py-2 font-semibold disabled:opacity-50">{busy ? "..." : "Relancer les sweeps"}</button>
+            {message && <p className="text-subtle">{message}</p>}
+          </div>
+        )}
+      </Q>
+    </Section>
   );
 }
 

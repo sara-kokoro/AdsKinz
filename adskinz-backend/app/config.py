@@ -248,12 +248,17 @@ class Settings(BaseSettings):
     DEPOSIT_MIN_CONFIRMATIONS_BTC: int = 2
 
     # --- Bitcoin deposits (off until an xpub is configured and the flag is on) ---
-    ENABLE_BTC_DEPOSITS: bool = True
+    ENABLE_BTC_DEPOSITS: bool = False
     # Account-level extended PUBLIC key. A BIP84 ``zpub`` gives bech32 (bc1q…)
     # addresses (BTC_ADDRESS_TYPE=p2wpkh); a plain ``xpub`` gives legacy ones
     # (BTC_ADDRESS_TYPE=p2pkh). Never put a private key here.
     XPUB_BTC: str = ""
     BTC_ADDRESS_TYPE: str = "p2wpkh"
+    ENABLE_BTC_SWEEP: bool = False
+    ACCOUNT_XPRV_BTC: str = ""  # zprv of the same account as XPUB_BTC
+    BTC_TREASURY_ADDRESS: str = ""  # an address outside that account
+    BTC_SWEEP_MIN_USD: Decimal = Decimal("20.00")
+    BTC_MAX_FEE_RATE: int = 30  # sat/vB
     BTC_EXPLORER_BASE_URL: str = "https://mempool.space/api"
     BTC_PRICE_URL: str = "https://api.coinbase.com/v2/prices/BTC-USD/spot"
     BTC_MIN_DEPOSIT_USD: Decimal = Decimal("10.00")

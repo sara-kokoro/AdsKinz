@@ -115,7 +115,7 @@ function wallet(d: DB): Wallet {
     deposited: d.deposited, earned: d.earned, held: d.held, total: d.deposited + d.earned, withdrawable,
     campaignsBudget, lifetimeSpend: d.campaigns.reduce((s, c) => s + c.spent, 0), lifetimeEarnings: d.earned,
     fcfa: 0, lowBalance: d.deposited + d.earned < campaignsBudget * 0.1, lowBalanceThreshold: campaignsBudget * 0.1,
-    minWithdrawalUsd: 10, minExchangeUsd: 5, exchangeEnabled: false, mobileMoneyEnabled: false, btcEnabled: false,
+    minWithdrawalUsd: 50, minExchangeUsd: 5, exchangeEnabled: false, mobileMoneyEnabled: false, btcEnabled: false,
     rates: { depositFcfaPerUsdt: 620, withdrawFcfaPerUsdt: 512, updatedAt: now() },
   };
 }
@@ -216,7 +216,7 @@ export const mocks = {
   withdrawals: () => delay(() => {
     const d = load();
     const items = d.withdrawals.map(toWithdrawal);
-    return { items, total: items.length, availableBalance: wallet(d).withdrawable, heldBalance: d.held, minimum: 10, eligible: true };
+    return { items, total: items.length, availableBalance: wallet(d).withdrawable, heldBalance: d.held, minimum: 50, eligible: true };
   }),
   depositAddress: (network: string) =>
     delay(() => {
@@ -247,7 +247,7 @@ export const mocks = {
   withdraw: (b: { amount: number; address: string; memo?: string }) =>
     delay(() => {
       const d = load();
-      if (b.amount < 10) throw new ApiError(400, "amount_too_low", "Minimum withdrawal is $10.00.");
+      if (b.amount < 50) throw new ApiError(400, "amount_too_low", "Minimum withdrawal is $50.00.");
       if (b.amount > wallet(d).withdrawable) throw new ApiError(400, "insufficient_balance", "Insufficient balance");
       d.held += b.amount;
       const w: MockWithdrawal = { id: id(), amount: b.amount, address: b.address, status: "pending", createdAt: now() };
