@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from typing import Any
 
 from app.config import settings
@@ -93,6 +94,44 @@ async def start_client() -> Any | None:
     return client
 
 
+_bot_client: Any | None = None
+_bot_retry_at = 0.0
+_bot_lock = asyncio.Lock()
+
+
+async def start_bot_client() -> Any | None:
+    """Session MTProto du BOT : lit les messages des canaux où il est admin,
+    sans que le compte utilisateur ait à les rejoindre."""
+    global _bot_client, _bot_retry_at
+    if not (
+        settings.ENABLE_MTPROTO and Client is not None and settings.BOT_TOKEN
+        and settings.MTPROTO_API_ID and settings.MTPROTO_API_HASH
+    ):
+        return None
+    async with _bot_lock:
+        if _bot_client is not None:
+            return _bot_client
+        if time.monotonic() < _bot_retry_at:
+            return None
+        client = Client(  # type: ignore[misc,operator]
+            name="adskinz_bot_reader",
+            api_id=settings.MTPROTO_API_ID,
+            api_hash=settings.MTPROTO_API_HASH,
+            bot_token=settings.BOT_TOKEN,
+            in_memory=True,
+            no_updates=True,
+        )
+        try:
+            await asyncio.wait_for(client.start(), timeout=START_TIMEOUT_SECONDS)
+        except Exception as exc:  # noqa: BLE001 - nouvel essai plus tard
+            wait = max(600, int(getattr(exc, "value", 0) or 0)) if isinstance(exc, FloodWait) else 600
+            _bot_retry_at = time.monotonic() + wait
+            logger.warning("mtproto.bot_start_failed retry_in=%ss error=%r", wait, exc)
+            return None
+        _bot_client = client
+        return client
+
+
 async def start_client_background() -> None:
     """Start the Kurigram session in a background task so startup never blocks.
 
@@ -133,7 +172,13 @@ async def client_when_ready() -> Any | None:
 
 async def stop_client() -> None:
     """Cancel any pending start, then disconnect the shared Kurigram client."""
-    global _started, _start_task
+    global _started, _start_task, _bot_client
+    if _bot_client is not None:
+        try:
+            await _bot_client.stop()
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("mtproto.bot_stop_failed error=%s", exc)
+        _bot_client = None
     if _start_task is not None:
         _start_task.cancel()
         try:

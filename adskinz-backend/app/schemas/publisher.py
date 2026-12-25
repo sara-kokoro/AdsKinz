@@ -135,6 +135,47 @@ class ChannelCreateRequest(RequestModel):
         return validate_preferred_slots(value)
 
 
+class PrivateChannelCreateRequest(RequestModel):
+    chat_id: int = Field(alias="chatId")
+    declared_language: str = Field(alias="language")
+    category: str | None = None
+    max_ads_per_day: int = Field(default=1, alias="maxAdsPerDay")
+    preferred_slots: dict[str, list[int]] | None = Field(default=None, alias="preferredSlots")
+    # L'éditeur accepte que les annonceurs concernés puissent rejoindre le canal.
+    consent: bool = False
+
+    @field_validator("category")
+    @classmethod
+    def _known_category(cls, value: str | None) -> str | None:
+        from app.core.enums import CHANNEL_CATEGORIES
+
+        if not value:
+            return None
+        if value not in CHANNEL_CATEGORIES:
+            raise ValueError("Unknown channel category.")
+        return value
+
+    @field_validator("declared_language")
+    @classmethod
+    def _language(cls, value: str) -> str:
+        value = (value or "").strip().lower()
+        if value not in AD_LANGUAGES or value == "all":
+            raise ValueError("Declared language must be one specific supported language.")
+        return value
+
+    @field_validator("max_ads_per_day")
+    @classmethod
+    def _frequency(cls, value: int) -> int:
+        if not 0 <= value <= settings.MAX_ADS_PER_DAY:
+            raise ValueError(f"Ads per day must be between 0 and {settings.MAX_ADS_PER_DAY}.")
+        return value
+
+    @field_validator("preferred_slots")
+    @classmethod
+    def _slots(cls, value: dict[str, list[int]] | None) -> dict[str, list[int]] | None:
+        return validate_preferred_slots(value)
+
+
 class ChannelResponse(APIModel):
     id: str
     name: str

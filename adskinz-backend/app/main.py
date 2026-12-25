@@ -23,7 +23,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.core.language import normalize, request_language
-from app.routers import house_ads
+from app.routers import house_ads, private_channels
 from app.config import settings
 from app.core.errors import register_exception_handlers
 from app.database import dispose_engine
@@ -229,6 +229,7 @@ def create_app() -> FastAPI:
     app.include_router(billing.router)
     app.include_router(wallet.router)
     app.include_router(publisher.router)
+    app.include_router(private_channels.router)
     app.include_router(admin.router)
     app.include_router(house_ads.router)
     app.include_router(sdk.router)

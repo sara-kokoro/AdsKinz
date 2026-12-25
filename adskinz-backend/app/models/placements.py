@@ -21,6 +21,7 @@ from sqlalchemy import (
     Text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy import func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.config import settings
@@ -74,6 +75,8 @@ class Channel(Base, UUIDPrimaryKeyMixin, TimestampMixin, UpdatedAtMixin):
     # Telegram identifiers resolved once the bot can see the chat.
     telegram_chat_id: Mapped[int | None] = mapped_column(BigInteger, index=True)
     telegram_username: Mapped[str | None] = mapped_column(String(64))
+
+    is_private: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
 
     status: Mapped[str] = mapped_column(
         String(32), nullable=False, default=ChannelStatus.PENDING_MODERATION.value,
@@ -240,3 +243,17 @@ class PlacementDailyStat(Base, UUIDPrimaryKeyMixin):
         Numeric(12, 4), nullable=False, default=Decimal("0"), server_default="0"
     )
     ads_delivered: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+
+
+class DetectedChannel(Base):
+    """Canal où le bot est admin, mémorisé avec la personne qui l'y a ajouté."""
+
+    __tablename__ = "detected_channels"
+
+    chat_id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False)
+    title: Mapped[str] = mapped_column(String(255), nullable=False)
+    username: Mapped[str | None] = mapped_column(String(64))
+    added_by_telegram_id: Mapped[int] = mapped_column(BigInteger, nullable=False, index=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )

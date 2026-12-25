@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import random
+from datetime import datetime
 from urllib.parse import urlparse
 
 from aiogram import Bot, Dispatcher
@@ -394,3 +395,55 @@ async def delete_post(chat_id: int | str, message_id: int) -> tuple[bool, str | 
     except Exception as exc:  # noqa: BLE001 - cleanup jobs persist the error for later retry
         logger.warning("bot.delete_failed chat=%s message=%s error=%s", chat_id, message_id, exc)
         return False, str(exc)
+
+
+async def is_channel_admin(chat_id: int, telegram_user_id: int) -> bool:
+    try:
+        member = await get_bot().get_chat_member(chat_id, telegram_user_id)
+    except Exception as exc:  # noqa: BLE001 - en cas de doute, on refuse
+        logger.info("bot.owner_check_failed chat=%s error=%s", chat_id, exc)
+        return False
+    return member.status in ("creator", "administrator")
+
+
+async def bot_can_invite(chat_id: int) -> bool:
+    try:
+        bot = get_bot()
+        member = await bot.get_chat_member(chat_id, (await bot.get_me()).id)
+    except Exception:  # noqa: BLE001
+        return False
+    return isinstance(member, ChatMemberAdministrator) and bool(member.can_invite_users)
+
+
+async def create_invite_link(
+    chat_id: int, name: str, *, single_use: bool = False, expires_at: datetime | None = None
+) -> str | None:
+    try:
+        link = await get_bot().create_chat_invite_link(
+            chat_id, name=name[:32], member_limit=1 if single_use else None, expire_date=expires_at
+        )
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("bot.invite_create_failed chat=%s error=%s", chat_id, exc)
+        return None
+    return link.invite_link
+
+
+async def revoke_invite_link(chat_id: int, invite_link: str) -> bool:
+    try:
+        await get_bot().revoke_chat_invite_link(chat_id, invite_link)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("bot.invite_revoke_failed chat=%s error=%s", chat_id, exc)
+        return False
+    return True
+
+
+async def latest_message_id(chat_id: int) -> int | None:
+    """Publie un point silencieux puis le supprime, pour connaître le dernier numéro."""
+    try:
+        bot = get_bot()
+        probe = await bot.send_message(chat_id, "·", disable_notification=True)
+        await bot.delete_message(chat_id, probe.message_id)
+    except Exception as exc:  # noqa: BLE001
+        logger.info("bot.probe_failed chat=%s error=%s", chat_id, exc)
+        return None
+    return probe.message_id

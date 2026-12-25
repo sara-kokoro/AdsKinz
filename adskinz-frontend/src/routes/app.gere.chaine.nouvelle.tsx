@@ -11,6 +11,7 @@ import { CATEGORIES, LANGUAGES, LIMITS, POSTING_BOT } from "@/lib/constants";
 import { seo } from "@/components/public/PublicShell";
 import { fmtInt } from "@/lib/format";
 import { t } from "@/i18n";
+import { PrivateChannel } from "@/components/app/PrivateChannel";
 import { StartTimes, fitTimes, toSlots, hhmm } from "@/components/app/StartTimes";
 
 export const Route = createFileRoute("/app/gere/chaine/nouvelle")({
@@ -27,10 +28,14 @@ function Add() {
   const [adminUser, setAdminUser] = useState("");
   const [language, setLanguage] = useState("fr");
   const [category, setCategory] = useState("other");
+  const [categoryTouched, setCategoryTouched] = useState(false);
+  const [privateFlow, setPrivateFlow] = useState(false);
   const [ads, setAds] = useState(1);
   const [times, setTimes] = useState(() => fitTimes([], 1));
   const create = useApiMutation(api.channels.create, { invalidate: [["channels"]], success: t("chan.channelSubmittedForReview"), onSuccess: (c) => navigate({ to: "/app/gere/chaine/$channelId", params: { channelId: c.id } }) });
   const normalizedLink = link.trim().startsWith("t.me/") ? `https://${link.trim()}` : link.trim();
+  const isPrivateLink = /^https:\/\/t\.me\/(\+|joinchat\/|c\/)/.test(normalizedLink);
+  useEffect(() => { if (isPrivateLink) setPrivateFlow(true); }, [isPrivateLink]);
   const linkValid = /^https:\/\/t\.me\/[A-Za-z0-9_]{4,}$/.test(normalizedLink);
   // Dès que le lien est valide, on lit le canal sur Telegram (nom, photo, abonnés, doublon).
   const [debounced, setDebounced] = useState("");
@@ -43,6 +48,9 @@ function Add() {
   useEffect(() => {
     if (info?.title) setTitle(info.title);
   }, [info?.title]);
+  useEffect(() => {
+    if (info?.suggestedCategory && !categoryTouched) setCategory(info.suggestedCategory);
+  }, [info?.suggestedCategory, categoryTouched]);
   const blocked = !!info && (info.alreadyAdded || !info.meetsMinimum);
   const admin = adminUser.trim();
   const adminValid = /^(\d{5,15}|@?[A-Za-z][A-Za-z0-9_]{3,31})$/.test(admin);
@@ -58,7 +66,9 @@ function Add() {
         <div className={`${card} space-y-3`}>{requirements.map((text, i) => <button key={text} onClick={() => setChecks(checks.map((v, j) => j === i ? !v : v))} className="flex w-full items-center gap-3 text-left"><span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border ${checks[i] ? "border-success bg-success text-primary-foreground" : "border-border bg-background"}`}>{checks[i] && <Check className="h-4 w-4" />}</span><span className="text-[14px]">{text}</span></button>)}</div>
         <button disabled={!ready} onClick={() => setStep(2)} className={`${btnPrimary} w-full`}>{t("common.continue")} <ArrowRight className="h-4 w-4" /></button>
       </div>}
-      {step === 2 && <div className="space-y-4">
+      {step === 2 && privateFlow && <PrivateChannel onClose={() => { setPrivateFlow(false); setLink(""); }} />}
+      {step === 2 && !privateFlow && <div className="space-y-4">
+        <button onClick={() => setPrivateFlow(true)} className={`${btnGhost} w-full`}>{t("priv.mine")}</button>
         <div className={`${card} space-y-4`}><label className="block text-[13px] font-semibold">{t("chan.publicLink")}<input className={`${inputCls} mt-2`} placeholder="t.me/machaine" value={link} onChange={(e) => setLink(e.target.value)} autoCapitalize="none" autoCorrect="off" /></label>
           {lookup.isFetching && <p className="flex items-center gap-2 text-[12px] text-subtle"><Loader2 className="h-4 w-4 animate-spin" />{t("chan.readingTheChannelFrom")}</p>}
           {lookup.data && !lookup.data.found && <p className="text-[12px] text-subtle">{t("chan.channelNotFoundYet")}</p>}
@@ -66,7 +76,7 @@ function Add() {
             {info.alreadyAdded && <p className="mt-3 flex items-start gap-2 text-[12px] text-danger"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />{info.addedByYou ? t("chan.youVeAlreadyAdded") : t("chan.thisChannelIsAlready")}</p>}
             {!info.alreadyAdded && !info.meetsMinimum && <p className="mt-3 flex items-start gap-2 text-[12px] text-danger"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />{t("chan.needMinSubs", { min: fmtInt(info.minSubscribers), n: fmtInt(info.subscribers) })}</p>}
             {!info.alreadyAdded && info.meetsMinimum && (info.botIsAdmin && info.botCanPost && info.botCanDelete ? <p className="mt-3 flex items-center gap-2 text-[12px] text-success"><Check className="h-4 w-4" />{t("chan.botAdminOk", { bot: POSTING_BOT })}</p> : <p className="mt-3 text-[12px] text-warning">{t("chan.botNotYetAdmin", { bot: POSTING_BOT })}</p>)}</div>}
-          <label className="block text-[13px] font-semibold">{t("chan.channelName")}{info?.title ? ` ${t("chan.readFromTelegram")}` : ""}<input className={`${inputCls} mt-2`} placeholder={t("chan.myTelegramChannel")} value={title} onChange={(e) => setTitle(e.target.value)} /></label><label className="block text-[13px] font-semibold">{t("adm.wizardLabel")}<input className={`${inputCls} mt-2`} placeholder={t("adm.placeholder")} value={adminUser} onChange={(e) => setAdminUser(e.target.value)} autoCapitalize="none" autoCorrect="off" /></label><p className="-mt-2 text-[12px] text-muted-foreground">{t("adm.wizardHint", { bot: POSTING_BOT })}</p>{admin && !adminValid && <p className="-mt-2 text-[12px] text-danger">{t("adm.invalid")}</p>}<div className="grid grid-cols-2 gap-3"><select aria-label={t("chan.language")} className={inputCls} value={language} onChange={(e) => setLanguage(e.target.value)}>{LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.label}</option>)}</select><select aria-label={t("chan.topic")} className={inputCls} value={category} onChange={(e) => setCategory(e.target.value)}>{CATEGORIES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</select></div><label className="block text-[13px] font-semibold">{t("chan.adsPerDay")} <span className="num float-right text-primary">{ads} / {LIMITS.maxAdsPerDay}</span><input type="range" min={1} max={LIMITS.maxAdsPerDay} value={ads} onChange={(e) => { const n = Number(e.target.value); setAds(n); setTimes(fitTimes(times, n)); }} className="mt-4 w-full accent-primary" /><span className="mt-2 block text-[11px] font-normal text-subtle">{t("chan.duringTheFirst72")}</span></label><StartTimes times={times} onChange={setTimes} /></div>
+          <label className="block text-[13px] font-semibold">{t("chan.channelName")}{info?.title ? ` ${t("chan.readFromTelegram")}` : ""}<input className={`${inputCls} mt-2`} placeholder={t("chan.myTelegramChannel")} value={title} onChange={(e) => setTitle(e.target.value)} /></label><label className="block text-[13px] font-semibold">{t("adm.wizardLabel")}<input className={`${inputCls} mt-2`} placeholder={t("adm.placeholder")} value={adminUser} onChange={(e) => setAdminUser(e.target.value)} autoCapitalize="none" autoCorrect="off" /></label><p className="-mt-2 text-[12px] text-muted-foreground">{t("adm.wizardHint", { bot: POSTING_BOT })}</p>{admin && !adminValid && <p className="-mt-2 text-[12px] text-danger">{t("adm.invalid")}</p>}<div className="grid grid-cols-2 gap-3"><select aria-label={t("chan.language")} className={inputCls} value={language} onChange={(e) => setLanguage(e.target.value)}>{LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.label}</option>)}</select><select aria-label={t("chan.topic")} className={inputCls} value={category} onChange={(e) => { setCategory(e.target.value); setCategoryTouched(true); }}>{CATEGORIES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</select></div><label className="block text-[13px] font-semibold">{t("chan.adsPerDay")} <span className="num float-right text-primary">{ads} / {LIMITS.maxAdsPerDay}</span><input type="range" min={1} max={LIMITS.maxAdsPerDay} value={ads} onChange={(e) => { const n = Number(e.target.value); setAds(n); setTimes(fitTimes(times, n)); }} className="mt-4 w-full accent-primary" /><span className="mt-2 block text-[11px] font-normal text-subtle">{t("chan.duringTheFirst72")}</span></label><StartTimes times={times} onChange={setTimes} /></div>
         <div className="flex gap-2"><button onClick={() => setStep(1)} className={btnGhost}><ArrowLeft className="h-4 w-4" />{t("common.back")}</button><button disabled={!infoValid} onClick={() => setStep(3)} className={`${btnPrimary} flex-1`}>{t("chan.check")} <ArrowRight className="h-4 w-4" /></button></div>
       </div>}
       {step === 3 && <div className="space-y-4">

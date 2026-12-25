@@ -20,7 +20,8 @@ from sqlalchemy import select
 
 from app.database import session_scope
 from app.models.tracking import ScheduledPost
-from app.mtproto.client import FloodWait, start_client
+from app.mtproto.client import FloodWait, start_client, start_bot_client
+from app.mtproto.reader import fetch_messages
 from app.services import fraud_service
 
 logger = logging.getLogger(__name__)
@@ -55,7 +56,7 @@ async def scan_post_neighbors() -> dict:
     duplicating that fallback logic a second time.
     """
     summary = {"posts_checked": 0, "flagged": 0, "errors": 0}
-    client = await start_client()
+    client = await start_bot_client() or await start_client()
     if client is None:
         logger.info("neighbor_check.skipped reason=mtproto_unavailable")
         return summary
@@ -102,7 +103,9 @@ async def scan_post_neighbors() -> dict:
             wanted_ids = {i for i in wanted_ids if i > 0}
 
             try:
-                messages = await client.get_messages(chat_id, message_ids=sorted(wanted_ids))
+                messages = await fetch_messages(
+                    chat_id, sorted(wanted_ids), chat_posts[0].channel.telegram_username
+                )
             except FloodWait as flood:
                 wait_seconds = int(getattr(flood, "value", 0) or 0)
                 logger.warning("neighbor_check.flood_wait chat=%s seconds=%s", chat_id, wait_seconds)

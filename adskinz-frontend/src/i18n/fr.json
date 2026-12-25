@@ -842,5 +842,26 @@
     "earnedAvailable": "Gains disponibles :",
     "fcfaBalance": "Solde FCFA :",
     "exchangeSoon": "L'échange sera bientôt disponible."
+  },
+  "priv": {
+    "mine": "Mon canal est privé",
+    "linkTitle": "Lie ton compte Telegram",
+    "linkWhy": "C’est uniquement pour vérifier que ce canal privé t’appartient bien. AdsKinz ne lit pas tes messages personnels.",
+    "agree": "D’accord",
+    "linkButton": "Lier Telegram",
+    "howTo": "Ajoute le bot comme administrateur de ton canal (publier, supprimer, inviter). Le canal apparaîtra ici. Si le bot y est déjà, retire-le puis ajoute-le de nouveau.",
+    "addBot": "Ajouter le bot",
+    "waiting": "En attente de ton canal…",
+    "analysing": "Analyse du canal…",
+    "retry": "Réessayer",
+    "rights": "Donne au bot les droits de publier, supprimer et inviter.",
+    "suggested": "Catégorie estimée d’après tes derniers posts. Tu peux la changer.",
+    "consent": "J’accepte que les annonceurs dont la pub passe sur mon canal puissent le rejoindre avec un lien à usage unique.",
+    "where": "Où ta pub est passée",
+    "private": "Canal privé",
+    "ended": "Terminée",
+    "seeAd": "Voir la pub",
+    "getLink": "Voir ma pub",
+    "join": "1. Rejoindre le canal"
   }
 }

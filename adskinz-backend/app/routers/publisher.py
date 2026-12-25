@@ -243,6 +243,8 @@ async def lookup_channel(
         "botIsAdmin": bool(is_admin),
         "botCanPost": bool(can_post),
         "botCanDelete": bool(can_delete),
+        "suggestedCategory": await channel_category_service.suggest_from_posts(chat_id, details.get("title") or "")
+        if can_post and can_delete and existing is None else None,
     }
 
 
@@ -279,57 +281,48 @@ async def create_channel(
 
     from app.bot.aiogram_bot import fetch_chat_photo_bytes, resolve_chat_details, verify_bot_is_admin
 
-    telegram_chat_id: int | None = None
-    telegram_username: str | None = None
-    telegram_title: str | None = None
-    subscriber_count = settings.MIN_CHANNEL_SUBSCRIBERS
-    bot_admin_verified = False
-    bot_checked_at: datetime | None = None
-    logo_url = payload.logo_url
+    if "/+" in payload.public_link or "/joinchat/" in payload.public_link or "/c/" in payload.public_link:
+        raise BusinessRuleError("This is a private channel: add it with the private channel flow.")
 
     try:
         details = await resolve_chat_details(payload.public_link)
-        chat_id = details.get("chat_id")
-        username = details.get("username")
-        members = details.get("members")
-        telegram_title = details.get("title")
-        if chat_id is not None:
-            # Même canal sous un autre lien (ancien @username, lien d'invitation…) :
-            # l'identifiant Telegram est la seule vraie clé d'unicité.
-            same_chat = (
-                await session.execute(select(Channel.id).where(
-                        Channel.telegram_chat_id == chat_id,
-                        Channel.status != ChannelStatus.ARCHIVED.value,
-                    ))
-            ).scalars().first()
-            if same_chat is not None:
-                raise ConflictError("This channel has already been submitted.")
-            telegram_chat_id = chat_id
-            telegram_username = username
-            if members is not None:
-                if members < settings.MIN_CHANNEL_SUBSCRIBERS:
-                    raise BusinessRuleError(
-                        f"This channel has {members} subscribers on Telegram — "
-                        f"AdsKinz requires at least {settings.MIN_CHANNEL_SUBSCRIBERS}."
-                    )
-                subscriber_count = members
-            is_admin, can_post, can_delete, _ = await verify_bot_is_admin(chat_id)
-            bot_admin_verified = bool(is_admin and can_post and can_delete)
-            bot_checked_at = datetime.now(UTC)
+    except Exception:  # noqa: BLE001
+        details = {}
+    telegram_chat_id = details.get("chat_id")
+    members = details.get("members")
+    # Jamais d'enregistrement sans abonnés vérifiés sur Telegram.
+    if telegram_chat_id is None or members is None:
+        raise BusinessRuleError("We could not verify this channel on Telegram. Check the link and try again.")
+    same_chat = (
+        await session.execute(
+            select(Channel.id).where(
+                Channel.telegram_chat_id == telegram_chat_id,
+                Channel.status != ChannelStatus.ARCHIVED.value,
+            )
+        )
+    ).scalars().first()
+    if same_chat is not None:
+        raise ConflictError("This channel has already been submitted.")
+    if members < settings.MIN_CHANNEL_SUBSCRIBERS:
+        raise BusinessRuleError(
+            f"This channel has {members} subscribers on Telegram — "
+            f"AdsKinz requires at least {settings.MIN_CHANNEL_SUBSCRIBERS}."
+        )
+    subscriber_count = members
+    telegram_username = details.get("username")
+    telegram_title = details.get("title")
+    is_admin, can_post, can_delete, _ = await verify_bot_is_admin(telegram_chat_id)
+    bot_admin_verified = bool(is_admin and can_post and can_delete)
+    bot_checked_at = datetime.now(UTC)
 
-            # The channel's logo is its own public Telegram photo — the bot
-            # fetches and re-hosts it automatically, the publisher never
-            # uploads one themselves.
-            if not logo_url:
-                photo_bytes = await fetch_chat_photo_bytes(chat_id)
-                if photo_bytes:
-                    logo_url = upload_service.upload_channel_logo_bytes(
-                        publisher_id=publisher.id, data=photo_bytes
-                    )
-    except (BusinessRuleError, ConflictError):
-        raise
-    except Exception:  # noqa: BLE001 - Telegram being unreachable must not block submission
-        pass
+    logo_url = payload.logo_url
+    if not logo_url:
+        try:
+            photo_bytes = await fetch_chat_photo_bytes(telegram_chat_id)
+            if photo_bytes:
+                logo_url = upload_service.upload_channel_logo_bytes(publisher_id=publisher.id, data=photo_bytes)
+        except Exception:  # noqa: BLE001
+            pass
 
     name = (payload.name or telegram_title or "").strip()
     if len(name) < settings.MIN_CHANNEL_NAME_LENGTH:

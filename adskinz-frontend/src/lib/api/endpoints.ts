@@ -12,6 +12,9 @@ import type {
 // GET/PATCH /auth/me répond en snake_case (comme tout endpoint auth/billing) :
 // cette fonction est le seul endroit qui connaît cette forme brute.
 // Le backend stocke déjà le « @ » devant le pseudo : on l'enlève, l'affichage le remet.
+export type Placement = { placementId: string; channelName: string; isPrivate: boolean; live: boolean; postLink: string | null; postedAt: string };
+type PrivatePreview = { title: string; subscribers: number | null; minSubscribers: number; botReady: boolean; photo: string | null; suggestedCategory: string | null };
+
 const cleanHandle = (h: string | null) => (h ? h.replace(/^@+/, "") : null);
 
 function toUser(r: RawUserProfile): User {
@@ -139,6 +142,9 @@ export const api = {
       apiFetch<WithdrawalList["items"][number]>("/publisher/withdrawals", { method: "POST", json: b }),
   },
   campaigns: {
+    placements: (id: string) => apiFetch<{ items: Placement[] }>(`/advertiser/campaigns/${id}/recent-placements`),
+    invite: (id: string, placementId: string) =>
+      apiFetch<{ inviteLink: string; postLink: string | null }>(`/advertiser/campaigns/${id}/placements/${placementId}/invite`, { method: "POST" }),
     list: () => apiFetch<CampaignList>("/advertiser/campaigns"),
     get: (id: string) => apiFetch<Campaign>(`/advertiser/campaigns/${id}`),
     // Forme exacte attendue par CampaignCreateRequest / CreativeInput côté backend :
@@ -171,6 +177,12 @@ export const api = {
       return r.public_url;
     },
     stats: () => apiFetch<AdvertiserStats>("/advertiser/stats"),
+  },
+  privateChannels: {
+    list: () => apiFetch<{ telegramLinked: boolean; items: { chatId: string; title: string }[] }>("/publisher/private-channels"),
+    preview: (chatId: string) => apiFetch<PrivatePreview>(`/publisher/private-channels/${chatId}`, { timeoutMs: 60000 }),
+    create: (b: { chatId: string; language: string; category: string; maxAdsPerDay: number; preferredSlots: Record<string, number[]> | null; consent: boolean }) =>
+      apiFetch<RawChannel>("/publisher/private-channels", { method: "POST", json: b, timeoutMs: 60000 }).then(toChannel),
   },
   channels: {
     list: () =>

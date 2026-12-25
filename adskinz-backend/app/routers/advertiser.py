@@ -23,6 +23,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, status
 from sqlalchemy import func, select
 
 from app.config import settings
+from app.bot.aiogram_bot import create_invite_link
 from app.core.deps import (
     ClientIPHashDep,
     CurrentAdvertiserDep,
@@ -593,13 +594,54 @@ async def campaign_recent_placements(
         items=[
             RecentPlacementItem(
                 channelName=channel.name,
-                channelLink=channel.public_link,
+                placementId=str(post.id),
+                isPrivate=channel.is_private,
+                live=not post.deleted,
+                channelLink=None if channel.is_private else channel.public_link,
                 postLink=_post_link(channel, post.telegram_message_id),
                 postedAt=post.posted_at,
             )
             for post, channel in rows
         ],
     )
+
+
+@router.post(
+    "/campaigns/{campaign_id}/placements/{post_id}/invite",
+    summary="Single-use invite link to a private channel carrying a live ad",
+)
+async def placement_invite(
+    campaign_id: uuid.UUID,
+    post_id: uuid.UUID,
+    advertiser: CurrentAdvertiserDep,
+    session: SessionDep,
+) -> dict:
+    campaign = await _owned_campaign(session, advertiser.id, campaign_id)
+    post = (
+        await session.execute(
+            select(ScheduledPost)
+            .where(ScheduledPost.id == post_id, ScheduledPost.campaign_id == campaign.id)
+            .with_for_update(of=ScheduledPost)
+        )
+    ).scalars().unique().one_or_none()
+    channel = await session.get(Channel, post.channel_id) if post else None
+    if (
+        post is None or channel is None or not channel.is_private or post.deleted
+        or post.telegram_message_id is None or post.delete_at is None
+        or post.delete_at <= datetime.now(UTC)
+    ):
+        raise BusinessRuleError("This ad is no longer live.")
+    if post.invite_link is None:
+        post.invite_link = await create_invite_link(
+            channel.telegram_chat_id, "AdsKinz advertiser", single_use=True, expires_at=post.delete_at
+        )
+        if post.invite_link is None:
+            raise BusinessRuleError("The invite link could not be created. Please try again later.")
+        await session.commit()
+    return {
+        "inviteLink": post.invite_link,
+        "postLink": _post_link(channel, post.telegram_message_id),
+    }
 
 
 # --------------------------------------------------------------------------- #

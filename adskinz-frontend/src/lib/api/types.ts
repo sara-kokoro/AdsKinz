@@ -189,6 +189,7 @@ export type ChannelLookup =
       botIsAdmin: boolean;
       botCanPost: boolean;
       botCanDelete: boolean;
+      suggestedCategory: string | null;
     };
 export type MiniApp = {
   id: string;

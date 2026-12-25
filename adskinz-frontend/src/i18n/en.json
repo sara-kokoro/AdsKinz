@@ -842,5 +842,26 @@
     "earnedAvailable": "Available earnings:",
     "fcfaBalance": "FCFA balance:",
     "exchangeSoon": "Exchange is coming soon."
+  },
+  "priv": {
+    "mine": "My channel is private",
+    "linkTitle": "Link your Telegram account",
+    "linkWhy": "This is only to check that this private channel really is yours. AdsKinz does not read your personal messages.",
+    "agree": "OK",
+    "linkButton": "Link Telegram",
+    "howTo": "Add the bot as an administrator of your channel (post, delete, invite). The channel will show up here. If the bot is already there, remove it and add it again.",
+    "addBot": "Add the bot",
+    "waiting": "Waiting for your channel…",
+    "analysing": "Analysing the channel…",
+    "retry": "Retry",
+    "rights": "Give the bot the rights to post, delete and invite.",
+    "suggested": "Category estimated from your latest posts. You can change it.",
+    "consent": "I agree that advertisers whose ad runs on my channel may join it with a single-use link.",
+    "where": "Where your ad ran",
+    "private": "Private channel",
+    "ended": "Ended",
+    "seeAd": "See the ad",
+    "getLink": "View my ad",
+    "join": "1. Join the channel"
   }
 }

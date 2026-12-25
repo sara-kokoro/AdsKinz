@@ -454,7 +454,10 @@ class RecentPlacementItem(APIModel):
     """One channel this campaign's ad was recently posted into."""
 
     channelName: str
-    channelLink: str
+    placementId: str
+    isPrivate: bool = False
+    live: bool = False
+    channelLink: str | None = None
     postLink: str | None = None
     postedAt: datetime
 

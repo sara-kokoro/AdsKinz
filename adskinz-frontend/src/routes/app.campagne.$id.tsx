@@ -12,6 +12,7 @@ import { LIMITS } from "@/lib/constants";
 import { sanitizeAdHtml } from "@/lib/sanitize";
 import type { Campaign } from "@/lib/api/types";
 import { t } from "@/i18n";
+import { Placements } from "@/components/app/Placements";
 import { CreativeFields, emptyDraft } from "@/components/app/CreativeFields";
 
 export const Route = createFileRoute("/app/campagne/$id")({ component: Detail });
@@ -50,6 +51,7 @@ function Body({ c }: { c: Campaign }) {
         <StatCard label={t("landing.chartSpend")} value={fmtUsd(c.spent)} />
         <StatCard label={t("camp.remaining")} value={fmtUsd(left)} />
       </div>
+      <Placements campaignId={c.id} />
       {c.status !== "stopped" && (
         <Section title="Budget">
           <div className={`${card} grid grid-cols-[minmax(0,1fr)_auto] gap-2`}>

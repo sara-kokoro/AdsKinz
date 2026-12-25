@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select
 
@@ -29,6 +29,22 @@ def _message_is_already_deleted(error: str | None) -> bool:
             "message identifier is not specified",
         )
     )
+
+
+async def revoke_ended_invites() -> None:
+    """Révoque sur Telegram, puis efface de la base, les liens des pubs terminées."""
+    async with session_scope() as session:
+        posts = (
+            await session.execute(
+                select(ScheduledPost).where(
+                    ScheduledPost.invite_link.is_not(None), ScheduledPost.deleted.is_(True)
+                )
+            )
+        ).scalars().unique().all()
+        for post in posts:
+            expired = post.delete_at is not None and post.delete_at < datetime.now(UTC) - timedelta(days=1)
+            if await aiogram_bot.revoke_invite_link(post.telegram_chat_id, post.invite_link) or expired:
+                post.invite_link = None
 
 
 async def auto_delete_posts() -> dict:
@@ -83,6 +99,7 @@ async def auto_delete_posts() -> dict:
                 post.delete_error,
             )
 
+    await revoke_ended_invites()
     return summary
 
 

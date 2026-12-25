@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import logging
 import re
+import time
 
 from app.core.enums import CHANNEL_CATEGORIES
 from app.services import openrouter_service
@@ -108,3 +109,35 @@ async def detect_category(name: str, description: str | None = None) -> tuple[st
     if hit:
         return hit, "ai"
     return None, "none"
+
+
+_suggestions: dict[int, tuple[float, str | None]] = {}
+
+
+async def suggest_from_posts(chat_id: int, name: str) -> str | None:
+    """Estime la catégorie à partir des 20 derniers posts. Rien n'est enregistré."""
+    cached = _suggestions.get(chat_id)
+    if cached and time.monotonic() - cached[0] < 600:
+        return cached[1]
+    from app.bot.aiogram_bot import latest_message_id
+    from app.mtproto.client import start_bot_client
+
+    texts: list[str] = []
+    try:
+        client = await start_bot_client()
+        last_id = await latest_message_id(chat_id) if client else None
+        if last_id:
+            ids = list(range(max(1, last_id - 40), last_id))
+            messages = await client.get_messages(chat_id, message_ids=ids) if ids else []
+            for message in reversed(messages):
+                text = getattr(message, "text", None) or getattr(message, "caption", None)
+                if text:
+                    texts.append(str(text)[:300])
+                if len(texts) == 20:
+                    break
+    except Exception as exc:  # noqa: BLE001 - la suggestion reste facultative
+        logger.warning("category.posts_failed chat=%s error=%s", chat_id, exc)
+    picked = await ai_categorize(name, "Recent posts:\n" + "\n---\n".join(texts) if texts else None)
+    picked = picked or keyword_categorize(name)
+    _suggestions[chat_id] = (time.monotonic(), picked)
+    return picked

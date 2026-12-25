@@ -12,7 +12,7 @@ from sqlalchemy import func, or_, select
 from app.core.enums import ChannelStatus
 from app.database import session_scope
 from app.models.accounts import Publisher
-from app.models.placements import Channel
+from app.models.placements import Channel, DetectedChannel
 from app.services import channel_admin_service, email_service, moderation_service
 
 router = Router(name="channel_events")
@@ -48,6 +48,24 @@ async def _find_channel(session, event: ChatMemberUpdated) -> Channel | None:
     ).scalar_one_or_none()
 
 
+async def _remember_channel(event: ChatMemberUpdated, is_usable: bool) -> None:
+    """Mémorise qui a ajouté le bot, pour le formulaire « canal privé »."""
+    async with session_scope() as session:
+        row = await session.get(DetectedChannel, event.chat.id)
+        if not is_usable:
+            if row is not None:
+                await session.delete(row)
+            return
+        newly_promoted = not isinstance(event.old_chat_member, ChatMemberAdministrator)
+        if row is None:
+            row = DetectedChannel(chat_id=event.chat.id, added_by_telegram_id=event.from_user.id)
+            session.add(row)
+        elif newly_promoted:
+            row.added_by_telegram_id = event.from_user.id
+        row.title = (event.chat.title or "Telegram")[:255]
+        row.username = event.chat.username
+
+
 @router.my_chat_member()
 async def on_my_chat_member(event: ChatMemberUpdated) -> None:
     """Record promotion/demotion of this bot in tracked public channels."""
@@ -64,6 +82,7 @@ async def on_my_chat_member(event: ChatMemberUpdated) -> None:
         new_member.can_delete_messages
     )
     now = datetime.now(UTC)
+    await _remember_channel(event, can_serve_ads)
     async with session_scope() as session:
         channel = await _find_channel(session, event)
         if channel is None:
