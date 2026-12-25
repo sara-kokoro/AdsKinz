@@ -230,6 +230,11 @@ export const api = {
   },
   // Console admin : session séparée (voir lib/api/session.ts), jamais mélangée à celle de l'utilisateur.
   admin: {
+    houseAds: () => apiFetch<{ items: { id: string; title: string; textFr: string; status: string; posts: number }[] }>("/admin/house-ads", A),
+    createHouseAd: (b: { title: string; text_fr: string; text_en: string; image_url: string | null }) =>
+      apiFetch<{ id: string }>("/admin/house-ads", { ...A, method: "POST", json: b }),
+    houseAdAction: (id: string, action: "start" | "stop") =>
+      apiFetch<{ status: string }>(`/admin/house-ads/${id}/${action}`, { ...A, method: "POST", json: {} }),
     requestCode: () => apiFetch<{ sent: true; expiresIn: number }>("/admin/auth/request-code", { method: "POST", auth: false }),
     verifyCode: (b: { code: string; password: string }) =>
       apiFetch<AdminSession>("/admin/auth/verify-code", { method: "POST", json: b, auth: false }),

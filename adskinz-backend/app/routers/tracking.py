@@ -46,6 +46,13 @@ _NO_STORE = {"Cache-Control": "no-store, no-cache, must-revalidate", "Pragma": "
 _TRACKING_ID_RE = re.compile(r"^[A-Za-z0-9]{6,36}$")
 
 
+@router.get("/r/{code}", response_class=RedirectResponse, summary="Lien de parrainage des pubs maison")
+async def house_ad_click(code: str) -> RedirectResponse:
+    base = settings.PUBLIC_BASE_URL.rstrip("/")
+    url = f"{base}/login?role=publisher&ref={code}" if re.match(r"^[A-Za-z0-9]{4,16}$", code) else base
+    return RedirectResponse(url=url, status_code=_REDIRECT_STATUS, headers=_NO_STORE)
+
+
 @router.get(
     "/+{tracking_id}",
     status_code=_REDIRECT_STATUS,

@@ -26,6 +26,7 @@ from .channels import (
 )
 from .deposits import deposit_watcher
 from .fraud import fraud_scan
+from .house_ads import run_house_ads
 from .posts import auto_delete_posts, expire_posts_for_inactive_campaigns, post_dispatch
 from .premium import premium_renewal
 from .views import neighbor_fraud_check, views_polling
@@ -107,6 +108,7 @@ def _register_jobs(scheduler: AsyncIOScheduler) -> None:
         return
 
     _add_interval_job(scheduler, "auto_delete_posts", auto_delete_posts, 5)
+    _add_interval_job(scheduler, "run_house_ads", run_house_ads, 1)
     _add_interval_job(
         scheduler, "expire_posts_for_inactive_campaigns", expire_posts_for_inactive_campaigns, 1
     )

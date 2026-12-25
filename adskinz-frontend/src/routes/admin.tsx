@@ -18,6 +18,7 @@ const LINKS = [
   { to: "/admin/utilisateurs", label: "Utilisateurs" },
   { to: "/admin/finances", label: "Finances" },
   { to: "/admin/securite", label: "Sécurité" },
+  { to: "/admin/pubs", label: "Nos pubs" },
 ] as const;
 
 function AdminShell() {
