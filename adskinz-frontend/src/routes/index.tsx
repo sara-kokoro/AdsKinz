@@ -7,7 +7,7 @@ import { AnalyticsSection, PaymentsSection, TargetingSection } from "@/component
 import { FaqSection, FinalCta, PremiumSection, SecuritySection, UseCasesSection } from "@/components/public/LandingClosing";
 
 export const Route = createFileRoute("/")({
-  head: () => seo("AdsKinz — Publicité et monétisation sur Telegram", "Lance des campagnes dans les chaînes et Mini Apps Telegram ou monétise ta communauté avec une plateforme simple et un portefeuille intégré."),
+  head: () => seo("AdsKinz — Publicité et monétisation sur Telegram", "AdsKinz est une régie publicitaire Telegram : promeus tes produits et services, ou gagne de l’argent avec ta chaîne dès 200 abonnés ou ta Mini App. Retraits en USDT et Mobile Money."),
   component: Landing,
 });
 

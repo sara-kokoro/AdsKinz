@@ -1,4 +1,4 @@
-import { Check, Coins, CreditCard, Globe, History, LayoutGrid, Tag, Wallet } from "lucide-react";
+import { Check, Coins, Globe, History, LayoutGrid, Smartphone, Tag, Wallet } from "lucide-react";
 import { useT } from "@/i18n";
 import { AnalyticsMock, WalletMock } from "./LandingMocks";
 import { Reveal } from "./Reveal";
@@ -30,7 +30,7 @@ export function TargetingSection() {
 
 export function PaymentsSection() {
   const { t } = useT();
-  const items = [[Coins, "paymentCrypto"], [CreditCard, "paymentMobile"], [Wallet, "paymentWallet"], [History, "paymentTrace"]] as const;
+  const items = [[Coins, "paymentCrypto"], [Smartphone, "paymentMobile"], [Wallet, "paymentWallet"], [History, "paymentTrace"]] as const;
   return (
     <SectionShell id="paiements">
       <div className="grid items-center gap-12 lg:grid-cols-2 lg:gap-16">
@@ -42,7 +42,12 @@ export function PaymentsSection() {
         </Reveal>
         <Reveal delay={120} className="order-1 lg:order-2">
           <SectionHeading eyebrow={t("landing.paymentsEyebrow")} title={t("landing.paymentsTitle")} subtitle={t("landing.paymentsSubtitle")} />
-          <div className="mt-9 grid gap-4 sm:grid-cols-2">
+          <div className="mt-7 flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-surface/70 px-4 py-3">
+            <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-subtle">USDT</span>
+            <span className="flex items-center gap-2 rounded-full bg-background px-3 py-2 text-[12px] font-semibold"><img src="/networks/ton.png" alt="" className="h-5 w-5 rounded-full object-cover" /> TON</span>
+            <span className="flex items-center gap-2 rounded-full bg-background px-3 py-2 text-[12px] font-semibold"><img src="/networks/bnb.png" alt="" className="h-5 w-5 rounded-full object-cover" /> BEP20</span>
+          </div>
+          <div className="mt-5 grid gap-4 sm:grid-cols-2">
             {items.map(([Icon, key], i) => (
               <article key={key} className="rounded-2xl border border-border bg-surface p-5">
                 <span className={`flex h-10 w-10 items-center justify-center rounded-xl ${i % 2 ? "bg-magenta/10 text-magenta" : "bg-primary/10 text-primary"}`}><Icon className="h-4 w-4" /></span>
