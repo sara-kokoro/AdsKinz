@@ -45,6 +45,7 @@ from app.models.finance import Withdrawal
 from app.models.placements import Channel, MiniApp, PlacementDailyStat
 from app.models.tracking import Click, ScheduledPost
 from app.schemas.common import ReferralSummaryResponse
+from app.services.stats_series import build_series
 from app.schemas.publisher import (
     BotStatusItem,
     BotStatusResponse,
@@ -641,7 +642,23 @@ async def channel_stats(
     )
     ads_today = await ad_selection_service.ads_posted_today(session, channel.id)
 
+    history = (
+        await session.execute(
+            select(
+                PlacementDailyStat.stat_date,
+                PlacementDailyStat.impressions,
+                PlacementDailyStat.clicks,
+                PlacementDailyStat.earnings_usd,
+            ).where(
+                PlacementDailyStat.placement_type == "channel",
+                PlacementDailyStat.placement_id == channel.id,
+                PlacementDailyStat.stat_date >= today_utc - timedelta(days=29),
+            )
+        )
+    ).all()
+
     return ChannelStatsResponse(
+        series=build_series(history),
         channelId=str(channel.id),
         status=channel.status_for_frontend(now),  # type: ignore[arg-type]
         subscribers=channel.subscriber_count,
@@ -1116,6 +1133,7 @@ async def stats(
 
     daily: list[float] = []
     impressions_30 = clicks_30 = 0
+    series = build_series([])
     if placement_ids:
         since = datetime.now(UTC) - timedelta(days=30)
         rows = (
@@ -1124,6 +1142,7 @@ async def stats(
                     PlacementDailyStat.stat_date,
                     func.coalesce(func.sum(PlacementDailyStat.impressions), 0),
                     func.coalesce(func.sum(PlacementDailyStat.clicks), 0),
+                    func.coalesce(func.sum(PlacementDailyStat.earnings_usd), 0),
                 )
                 .where(
                     PlacementDailyStat.placement_id.in_(placement_ids),
@@ -1136,6 +1155,7 @@ async def stats(
         impressions_30 = sum(int(row[1]) for row in rows)
         clicks_30 = sum(int(row[2]) for row in rows)
         daily = [float(row[1]) for row in rows]
+        series = build_series(rows)
 
     active_channels = (
         await session.execute(
@@ -1161,6 +1181,7 @@ async def stats(
     ).scalar_one()
 
     return PublisherStatsResponse(
+        series=series,
         availableBalance=publisher.available_balance_usd,
         heldBalance=publisher.held_balance_usd,
         lifetimeEarnings=publisher.lifetime_earnings_usd,

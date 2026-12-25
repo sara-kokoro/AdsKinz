@@ -6,7 +6,7 @@ import type {
 import type {
   AuthTokens, Campaign, CampaignFormat, CampaignList, Channel, ChannelList, ChannelLookup, ChannelStats, Creative, DepositAddress,
   DepositList, LedgerList, MiniApp, MiniAppList, Mode, Notification, RawUserProfile,
-  AdvertiserStats, PublisherStats, Referrals, User, Wallet, WithdrawalList,
+  AdvertiserStats, DailyPoint, PublisherStats, Referrals, User, Wallet, WithdrawalList,
 } from "./types";
 
 // GET/PATCH /auth/me répond en snake_case (comme tout endpoint auth/billing) :
@@ -177,6 +177,7 @@ export const api = {
       return r.public_url;
     },
     stats: () => apiFetch<AdvertiserStats>("/advertiser/stats"),
+    campaignStats: (id: string) => apiFetch<{ series: DailyPoint[] }>(`/advertiser/campaigns/${id}/stats`),
   },
   privateChannels: {
     list: () => apiFetch<{ telegramLinked: boolean; items: { chatId: string; title: string }[] }>("/publisher/private-channels"),

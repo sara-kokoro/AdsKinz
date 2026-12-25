@@ -233,6 +233,7 @@ class ChannelStatsResponse(APIModel):
     livePostsCount: int
     botAdminVerified: bool
     trustHoursLeft: int = 0
+    series: list[dict] = Field(default_factory=list)
 
 
 class ChannelListResponse(APIModel):
@@ -453,3 +454,4 @@ class PublisherStatsResponse(APIModel):
     activeChannels: int
     activeMiniApps: int
     daily: list[float] = Field(default_factory=list)
+    series: list[dict] = Field(default_factory=list)

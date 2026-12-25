@@ -12,7 +12,7 @@ export const LIMITS = {
   maxCreatives: 6,
   trustHours: 72,
   maxAdsPerDay: 3,
-  publisherShare: 0.55,
+  publisherShare: 0.7,
 } as const;
 
 // Valeur envoyée au backend (en anglais) à gauche, ce qui s'affiche à

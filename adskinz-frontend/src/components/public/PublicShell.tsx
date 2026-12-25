@@ -5,6 +5,7 @@ import { Logo } from "@/components/layout/Logo";
 import { t, useT } from "@/i18n";
 
 const NAV_ITEMS = [
+  { href: "/guide", key: "guide.nav" },
   { href: "/#fonctionnement", key: "landing.navHow" },
   { href: "/#annonceurs", key: "landing.navAdvertisers" },
   { href: "/#editeurs", key: "landing.navPublishers" },

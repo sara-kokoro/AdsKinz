@@ -154,6 +154,7 @@ export type Channel = {
 };
 /** Réponse de GET /publisher/channels/{id}/stats (pas de série par jour côté backend). */
 export type ChannelStats = {
+  series?: DailyPoint[];
   channelId: string;
   status: string;
   subscribers: number;
@@ -255,7 +256,9 @@ export type DepositAddress = {
   warning: string;
 };
 export type Notification = { id: string; title: string; body: string; read: boolean; createdAt: string };
+export type DailyPoint = { date: string; impressions: number; clicks: number; amount: number | string };
 export type AdvertiserStats = {
+  series?: DailyPoint[];
   balance: number;
   activeBudget: number;
   totalImpressions: number;
@@ -272,6 +275,7 @@ export type AdvertiserStats = {
   premiumMonthlyPrice: number;
 };
 export type PublisherStats = {
+  series?: DailyPoint[];
   availableBalance: number;
   heldBalance: number;
   lifetimeEarnings: number;

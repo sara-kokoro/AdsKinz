@@ -6,6 +6,7 @@ import { api } from "@/lib/api/endpoints";
 import { q, useApiMutation } from "@/hooks/use-api";
 import { PageHeader, Section, StatCard, btnGhost, btnPrimary, inputCls } from "@/components/app/PageHeader";
 import { Q, card } from "@/components/app/Q";
+import { StatsChart } from "@/components/app/StatsChart";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { fmtInt, fmtUsd } from "@/lib/format";
 import { LIMITS } from "@/lib/constants";
@@ -43,6 +44,7 @@ function Body({ c }: { c: Campaign }) {
   const upd = useApiMutation((v: { kid: string; isActive: boolean }) => api.campaigns.updateCreative(c.id, v.kid, { isActive: v.isActive }), { invalidate: inv });
   const del = useApiMutation((kid: string) => api.campaigns.deleteCreative(c.id, kid), { invalidate: inv, success: t("camp.adDeleted") });
   const left = c.budget - c.spent;
+  const daily = useQuery({ queryKey: ["campaign", c.id, "stats"], queryFn: () => api.campaigns.campaignStats(c.id), retry: false });
   return (
     <>
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -51,6 +53,7 @@ function Body({ c }: { c: Campaign }) {
         <StatCard label={t("landing.chartSpend")} value={fmtUsd(c.spent)} />
         <StatCard label={t("camp.remaining")} value={fmtUsd(left)} />
       </div>
+      <StatsChart money="spend" series={daily.data?.series} />
       <Placements campaignId={c.id} />
       {c.status !== "stopped" && (
         <Section title="Budget">

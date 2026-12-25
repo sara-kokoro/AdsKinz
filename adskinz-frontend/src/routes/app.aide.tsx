@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { PageHeader, btnPrimary } from "@/components/app/PageHeader";
+import { StartChecklist } from "@/components/app/StartChecklist";
 import { card } from "@/components/app/Q";
 import { LIMITS, POSTING_BOT, SUPPORT_EMAIL, SUPPORT_TELEGRAM } from "@/lib/constants";
 import { t } from "@/i18n";
@@ -19,6 +20,7 @@ function Help() {
   return (
     <div className="mx-auto max-w-2xl space-y-3">
       <PageHeader title={t("help.title")} />
+      <StartChecklist keepWhenDone />
       {faq().map(([qq, a]) => (
         <details key={qq} className={card}><summary className="cursor-pointer font-semibold">{qq}</summary><p className="mt-2 text-[13px] text-muted-foreground">{a}</p></details>
       ))}

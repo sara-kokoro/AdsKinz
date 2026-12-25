@@ -7,6 +7,8 @@ import { useAuth } from "@/lib/auth";
 import { PageHeader, Section, StatCard, btnGhost, btnPrimary } from "@/components/app/PageHeader";
 import { Q, Empty, card, rowCard } from "@/components/app/Q";
 import { StatusBadge } from "@/components/app/StatusBadge";
+import { StartChecklist } from "@/components/app/StartChecklist";
+import { StatsChart } from "@/components/app/StatsChart";
 import { Ledger } from "@/components/app/Ledger";
 import { fmtInt, fmtUsd } from "@/lib/format";
 import { seo } from "@/components/public/PublicShell";
@@ -62,6 +64,9 @@ function Home() {
           </div>
         </div>
       </div>
+
+      <StartChecklist />
+      {adv ? <StatsChart money="spend" series={advStats.data?.series} /> : <StatsChart money="earnings" series={pubStats.data?.series} />}
 
       {adv ? (
         <Section title={t("dash.overview")} subtitle={t("dash.theKeyNumbersNo")}>

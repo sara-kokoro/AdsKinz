@@ -70,6 +70,7 @@ from app.schemas.advertiser import (
     _clean_category,
     check_cpm_for_format,
 )
+from app.services.stats_series import build_series
 from app.services import (
     billing_service,
     creative_service,
@@ -647,6 +648,32 @@ async def placement_invite(
 # --------------------------------------------------------------------------- #
 # Stats
 # --------------------------------------------------------------------------- #
+@router.get("/campaigns/{campaign_id}/stats", summary="30-day series for one campaign")
+async def campaign_stats(
+    campaign_id: uuid.UUID,
+    advertiser: CurrentAdvertiserDep,
+    session: SessionDep,
+) -> dict:
+    campaign = await session.get(Campaign, campaign_id)
+    if campaign is None or campaign.advertiser_id != advertiser.id:
+        raise NotFoundError("Campaign not found.")
+    since = (datetime.now(UTC) - timedelta(days=29)).date()
+    rows = (
+        await session.execute(
+            select(
+                CampaignDailySpend.spend_date,
+                CampaignDailySpend.impressions,
+                CampaignDailySpend.clicks,
+                CampaignDailySpend.amount_usd,
+            ).where(
+                CampaignDailySpend.campaign_id == campaign.id,
+                CampaignDailySpend.spend_date >= since,
+            )
+        )
+    ).all()
+    return {"series": build_series(rows)}
+
+
 @router.get("/stats", response_model=AdvertiserStatsResponse, summary="Dashboard stats")
 async def stats(
     advertiser: CurrentAdvertiserDep,
@@ -676,6 +703,7 @@ async def stats(
                 CampaignDailySpend.spend_date,
                 func.coalesce(func.sum(CampaignDailySpend.impressions), 0),
                 func.coalesce(func.sum(CampaignDailySpend.clicks), 0),
+                func.coalesce(func.sum(CampaignDailySpend.amount_usd), 0),
             )
             .join(Campaign, Campaign.id == CampaignDailySpend.campaign_id)
             .where(
@@ -706,6 +734,7 @@ async def stats(
         activeCampaigns=int(active_count or 0),
         pendingCampaigns=int(pending_count or 0),
         daily=daily,
+        series=build_series(daily_rows),
         isPremium=advertiser.is_premium,
         premiumExpiresAt=advertiser.premium_expires_at,
         premiumAutoRenew=advertiser.premium_auto_renew,

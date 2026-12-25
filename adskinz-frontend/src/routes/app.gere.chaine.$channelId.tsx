@@ -6,6 +6,7 @@ import { api } from "@/lib/api/endpoints";
 import { q, useApiMutation } from "@/hooks/use-api";
 import { PageHeader, Section, StatCard, btnGhost, btnPrimary, inputCls } from "@/components/app/PageHeader";
 import { Q, card } from "@/components/app/Q";
+import { StatsChart } from "@/components/app/StatsChart";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { ChannelLogo } from "@/components/app/ChannelLogo";
 import { ChannelDetailsButton } from "@/components/app/ChannelDetailsSheet";
@@ -52,6 +53,7 @@ function Body({ c }: { c: Channel }) {
     </div>
     <div className="mb-6"><ChannelDetailsButton c={c} /></div>
     <div className="mb-7 grid grid-cols-2 gap-3 lg:grid-cols-4"><StatCard label={t("chan.subscribers")} value={fmtInt(c.subscribers)} icon={Users} /><StatCard label={t("landing.chartImpressions")} value={fmtInt(c.views)} icon={Eye} /><StatCard label={t("landing.walletEarn")} value={fmtUsd(c.earned)} icon={CircleDollarSign} /><StatCard label={t("chan.adsDay")} value={String(c.adsPerDay)} icon={Activity} /></div>
+    <StatsChart money="earnings" series={stats.data?.series} />
     <div className="grid items-start gap-6 lg:grid-cols-[1.4fr_0.6fr]">
       <Section title={t("chan.performance")} subtitle={t("chan.updatedEveryMinute")}><Q q={stats}>{(st) => <div className="grid grid-cols-2 gap-3"><StatCard label={t("chan.views24h")} value={fmtInt(st.last24hImpressions)} icon={Eye} /><StatCard label={t("chan.earned24h")} value={fmtUsd(st.last24hEarnings)} icon={CircleDollarSign} /><StatCard label="CTR" value={`${(st.ctr * (st.ctr <= 1 ? 100 : 1)).toFixed(2)} %`} icon={Activity} /><StatCard label={t("chan.effectiveCpm")} value={fmtUsd(st.effectiveCpm)} icon={CircleDollarSign} /><StatCard label={t("chan.totalClicks")} value={fmtInt(st.lifetimeClicks)} icon={Activity} /><StatCard label={t("chan.adsToday")} value={`${st.adsToday} / ${st.effectiveMaxAdsPerDay}`} icon={Radio} /></div>}</Q></Section>
       <Section title={t("chan.channelAccess")}><div className={card}>{c.botAdminVerified ? <><ShieldCheck className="h-6 w-6 text-success" /><p className="mt-3 text-[14px] font-semibold">@{POSTING_BOT}</p><div className="mt-3 space-y-2 text-[12px] text-muted-foreground"><p className="flex items-center gap-2"><BadgeCheck className="h-4 w-4 text-success" />{t("chan.administrator")}</p><p className="flex items-center gap-2"><BadgeCheck className="h-4 w-4 text-success" />{t("chan.canPostAndDelete")}</p></div></> : <><ShieldCheck className="h-6 w-6 text-warning" /><p className="mt-3 text-[14px] font-semibold">{t("chan.missingPermissions")}</p><p className="mt-2 text-[12px] text-muted-foreground">{t("chan.addBotAdmin", { bot: POSTING_BOT })}</p></>}<button disabled={verify.isPending} onClick={() => verify.mutate(undefined)} className={`${btnGhost} mt-4 w-full`}>{verify.isPending ? t("chan.checking") : t("chan.checkNow")}</button></div></Section>
