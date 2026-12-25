@@ -1,4 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { AudienceLanding } from "@/components/public/AudienceLanding";
+import { Docs } from "@/components/public/Docs";
+import { getSite } from "@/lib/host";
 import { PublicShell, seo } from "@/components/public/PublicShell";
 import { LandingHero, StatsStrip } from "@/components/public/LandingHero";
 import { Ecosystem, HowItWorks } from "@/components/public/LandingJourneys";
@@ -12,6 +15,9 @@ export const Route = createFileRoute("/")({
 });
 
 function Landing() {
+  const site = getSite();
+  if (site === "docs") return <Docs />;
+  if (site !== "main") return <AudienceLanding audience={site} />;
   return (
     <PublicShell>
       <LandingHero />

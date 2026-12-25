@@ -1,8 +1,10 @@
+import { MAIN_URL, getSite, staysOnSubdomain } from "@/lib/host";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
   Link,
   createRootRouteWithContext,
+  redirect,
   useRouter,
   HeadContent,
   Scripts,
@@ -77,6 +79,12 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+  beforeLoad: ({ location }) => {
+    const site = getSite();
+    if (site !== "main" && !staysOnSubdomain(site, location.pathname)) {
+      throw redirect({ href: MAIN_URL + location.pathname + location.searchStr });
+    }
+  },
   head: () => ({
     // Replace these placeholders with the app's name and description when first building the app.
     // Each content route, / included, must still set its own head(). Never add og:image or
