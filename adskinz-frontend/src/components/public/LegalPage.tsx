@@ -53,7 +53,7 @@ const TERMS: Item[] = [
   {
     h: "6. Répartition des revenus",
     p: [
-      "Sur chaque diffusion publicitaire rémunérée, AdsKinz conserve une commission de 45 % ; le solde, soit 55 %, est crédité à l'éditeur dont le support a diffusé l'annonce. Ce taux peut évoluer ; le taux applicable est celui en vigueur au moment de la diffusion facturée.",
+      "Sur chaque diffusion publicitaire rémunérée, AdsKinz conserve une commission de 30 % ; le solde, soit 70 %, est crédité à l'éditeur dont le support a diffusé l'annonce. Ce taux peut évoluer ; le taux applicable est celui en vigueur au moment de la diffusion facturée.",
     ],
   },
   {

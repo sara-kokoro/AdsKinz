@@ -290,3 +290,6 @@
 @media (prefers-reduced-motion:reduce) { .marquee-track,.landing-float,.landing-float-delayed { animation:none; } }
 @keyframes landing-card-float-delayed { 0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-8px) rotate(-3deg)} }
 .landing-float-delayed { animation-name:landing-card-float-delayed; }
+
+.ad-html blockquote { margin: 4px 0; border-left: 3px solid var(--color-primary); padding-left: 10px; }
+.ad-html .tg-spoiler { border-radius: 4px; background: color-mix(in oklab, currentColor 18%, transparent); }

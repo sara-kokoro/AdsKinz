@@ -307,17 +307,17 @@ class Settings(BaseSettings):
     # Per-campaign remaining-budget alert (distinct from LOW_BALANCE_ALERT_RATIO,
     # which watches the advertiser's overall wallet balance).
     CAMPAIGN_LOW_BALANCE_THRESHOLD: Decimal = Decimal("5.00")
-    MIN_CPM_BID: Decimal = Decimal("1.00")  # plancher global
-    MIN_CPM_BID_POST: Decimal = Decimal("1.00")
-    MIN_CPM_BID_INTERSTITIAL: Decimal = Decimal("1.50")
-    DEFAULT_CPM_BID_POST: Decimal = Decimal("1.10")
-    DEFAULT_CPM_BID_INTERSTITIAL: Decimal = Decimal("2.00")
+    MIN_CPM_BID: Decimal = Decimal("0.50")  # plancher global
+    MIN_CPM_BID_POST: Decimal = Decimal("0.50")
+    MIN_CPM_BID_INTERSTITIAL: Decimal = Decimal("0.80")
+    DEFAULT_CPM_BID_POST: Decimal = Decimal("0.50")
+    DEFAULT_CPM_BID_INTERSTITIAL: Decimal = Decimal("0.80")
     MAX_CPM_BID: Decimal = Decimal("10.00")
     MIN_DAILY_BUDGET: Decimal = Decimal("1.80")
     MAX_CREATIVES_PER_CAMPAIGN: int = 6
-    MIN_CPC_BID: Decimal = Decimal("0.01")
-    MAX_CPC_BID: Decimal = Decimal("0.05")
-    DEFAULT_CPC_BID: Decimal = Decimal("0.01")
+    MIN_CPC_BID: Decimal = Decimal("0.010")
+    MAX_CPC_BID: Decimal = Decimal("1.00")
+    DEFAULT_CPC_BID: Decimal = Decimal("0.013")
     MIN_WITHDRAWAL: Decimal = Decimal("10.00")
     MIN_CHANNEL_SUBSCRIBERS: int = 200
     MIN_CHANNEL_NAME_LENGTH: int = 5
@@ -331,7 +331,7 @@ class Settings(BaseSettings):
     # Delay after the first channel approval before a payout may be requested
     WITHDRAWAL_COOLDOWN_HOURS: int = 48
     POST_LIFETIME_HOURS: int = 24
-    PLATFORM_COMMISSION_RATE: Decimal = Decimal("0.45")  # part plateforme ; l'éditeur garde 55 %
+    PLATFORM_COMMISSION_RATE: Decimal = Decimal("0.30")  # part plateforme ; l'éditeur garde 70 %
     TRC20_DEPOSIT_FEE_USDT: Decimal = Decimal("1.80")
     ACCOUNT_XPRV_TRC20: str = ""  # à définir dans les variables d'environnement
     TRC_GAS_WALLET_PRIVATE_KEY: str = ""  # à définir dans les variables d'environnement

@@ -1,3 +1,4 @@
+import { sanitizeAdHtml } from "@/lib/sanitize";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
@@ -82,7 +83,7 @@ function Campaigns() {
                 <div className="mt-3 rounded-2xl bg-background/60 p-3">
                   {c.imageUrl && <img src={c.imageUrl} alt="" className="mb-3 max-h-48 rounded-xl object-cover" loading="lazy" />}
                   {/* Le texte de la pub est affiché tel quel (jamais interprété comme du HTML). */}
-                  <p className="whitespace-pre-wrap text-[14px]">{c.copy}</p>
+                  <div className="ad-html break-words text-[14px]" dangerouslySetInnerHTML={{ __html: sanitizeAdHtml(c.copy) }} />
                   <p className="mt-2 text-[12px] text-subtle">Bouton : <b>{c.buttonLabel}</b></p>
                   <a href={c.destinationUrl} target="_blank" rel="noopener noreferrer nofollow" className="mt-1 block break-all text-[12px] text-primary underline">{c.destinationUrl}</a>
                 </div>

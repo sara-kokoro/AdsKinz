@@ -1,25 +1,67 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ImagePlus, X } from "lucide-react";
 import { toast } from "sonner";
 import { inputCls } from "@/components/app/PageHeader";
 import { api } from "@/lib/api/endpoints";
 import { BUTTON_LABELS, LIMITS } from "@/lib/constants";
-import { t } from "@/i18n";
+import { t, getLang } from "@/i18n";
+import { sanitizeAdHtml } from "@/lib/sanitize";
 
 export type Draft = { copy: string; buttonLabel: string; imageUrl: string | null };
 export const emptyDraft = (): Draft => ({ copy: "", buttonLabel: BUTTON_LABELS[0].value, imageUrl: null });
 const MAX = 900; // AD_TEXT_MAX_LENGTH côté backend
 
+const TAGS: Record<string, string> = { B: "b", STRONG: "b", I: "i", EM: "i", U: "u", BLOCKQUOTE: "blockquote" };
+
+/** Contenu visuel de l'éditeur → HTML accepté par Telegram. */
+function toTelegram(node: Node): string {
+  if (node.nodeType === Node.TEXT_NODE) return (node.textContent ?? "").replace(/\u00a0/g, " ").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  if (!(node instanceof HTMLElement)) return "";
+  if (node.tagName === "BR") return "\n";
+  const inner = Array.from(node.childNodes).map(toTelegram).join("");
+  if (node.tagName === "DIV" || node.tagName === "P") return `\n${inner === "\n" ? "" : inner}`;
+  if (!inner) return "";
+  if (node.classList.contains("tg-spoiler")) return `<span class="tg-spoiler">${inner}</span>`;
+  const tag = TAGS[node.tagName];
+  return tag ? `<${tag}>${inner}</${tag}>` : inner;
+}
+const serialize = (el: HTMLElement) => Array.from(el.childNodes).map(toTelegram).join("").replace(/^\n/, "");
+
 export function CreativeFields({ value, onChange }: { value: Draft; onChange: (v: Draft) => void }) {
   const [busy, setBusy] = useState(false);
-  const pick = async (file?: File) => {
-    if (!file) return;
-    if (file.size > 5 * 1024 * 1024) return toast.error(t("x.imageTooBig"));
-    setBusy(true);
-    try { onChange({ ...value, imageUrl: await api.campaigns.uploadImage(file) }); }
-    catch { toast.error(t("x.uploadFailed")); }
-    finally { setBusy(false); }
+  const area = useRef<HTMLDivElement>(null);
+  const en = getLang() === "en";
+  // Texte venu d'ailleurs (suggestion IA, remise à zéro) : on le réaffiche.
+  useEffect(() => {
+    const el = area.current;
+    if (el && serialize(el) !== value.copy) el.innerHTML = sanitizeAdHtml(value.copy);
+  }, [value.copy]);
+  const sync = () => { if (area.current) onChange({ ...value, copy: serialize(area.current) }); };
+  /** Citation et spoiler : entoure la sélection, ou retire la mise en forme si elle y est déjà. */
+  const wrap = (selector: string, tag: string, className = "") => {
+    const sel = window.getSelection();
+    const root = area.current;
+    if (!root || !sel?.rangeCount || !root.contains(sel.anchorNode)) return;
+    const found = sel.anchorNode?.parentElement?.closest(selector);
+    if (found && root.contains(found)) found.replaceWith(...Array.from(found.childNodes));
+    else if (sel.isCollapsed) return void toast.info(en ? "Select a word or a sentence first." : "Sélectionnez d’abord un mot ou une phrase.");
+    else {
+      const range = sel.getRangeAt(0);
+      const box = document.createElement(tag);
+      box.className = className;
+      box.appendChild(range.extractContents());
+      range.insertNode(box);
+    }
+    sync();
   };
+  const exec = (command: string) => { area.current?.focus(); document.execCommand(command); sync(); };
+  const tools = [
+    { label: en ? "Bold" : "Gras", style: "font-bold", run: () => exec("bold") },
+    { label: en ? "Italic" : "Italique", style: "italic", run: () => exec("italic") },
+    { label: en ? "Underline" : "Souligné", style: "underline", run: () => exec("underline") },
+    { label: en ? "Quote" : "Citation", style: "", run: () => wrap("blockquote", "blockquote") },
+    { label: "Spoiler", style: "", run: () => wrap(".tg-spoiler", "span", "tg-spoiler") },
+  ];
   return (
     <div className="space-y-2">
       {value.imageUrl ? (
@@ -33,7 +75,15 @@ export function CreativeFields({ value, onChange }: { value: Draft; onChange: (v
           <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="sr-only" disabled={busy} onChange={(e) => pick(e.target.files?.[0])} />
         </label>
       )}
-      <textarea className={`${inputCls} h-28 py-2`} maxLength={MAX} placeholder={t("camp.adText")} value={value.copy} onChange={(e) => onChange({ ...value, copy: e.target.value })} />
+      <div role="toolbar" aria-label={en ? "Text formatting" : "Mise en forme"} className="flex flex-wrap gap-1.5">
+        {tools.map((x) => <button key={x.label} type="button" onPointerDown={(e) => e.preventDefault()} onClick={x.run} className={`pressable min-h-9 rounded-lg border border-border bg-surface px-3 text-[12px] ${x.style}`}>{x.label}</button>)}
+      </div>
+      <div className="relative">
+        <div ref={area} role="textbox" aria-multiline="true" aria-label={t("camp.adText")} contentEditable suppressContentEditableWarning onInput={sync}
+          onPaste={(e) => { e.preventDefault(); document.execCommand("insertText", false, e.clipboardData.getData("text/plain")); }}
+          className={`${inputCls} ad-html h-auto min-h-28 whitespace-pre-wrap break-words py-2`} />
+        {!value.copy && <span className="pointer-events-none absolute left-3 top-2 text-[14px] text-subtle">{t("camp.adText")}</span>}
+      </div>
       <p className="num text-right text-[11px] text-subtle">{value.copy.length} / {MAX} (min. {LIMITS.minAdTextLength})</p>
       <select className={inputCls} value={value.buttonLabel} onChange={(e) => onChange({ ...value, buttonLabel: e.target.value })}>{BUTTON_LABELS.map((b) => <option key={b.value} value={b.value}>{b.label}</option>)}</select>
     </div>

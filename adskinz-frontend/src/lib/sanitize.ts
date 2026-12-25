@@ -1,5 +1,5 @@
 // Telegram HTML subset: b, strong, i, em, u, s, code, pre, a[href], br, tg-spoiler.
-const ALLOWED = new Set(["b", "strong", "i", "em", "u", "s", "code", "pre", "a", "br", "tg-spoiler"]);
+const ALLOWED = new Set(["b", "strong", "i", "em", "u", "s", "code", "pre", "a", "br", "blockquote", "span"]);
 
 function escape(s: string) {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -18,6 +18,8 @@ export function sanitizeTelegramHtml(input: string): string {
     const closing = m[0].startsWith("</");
     if (closing) {
       if (tag !== "br") out.push(`</${tag}>`);
+    } else if (tag === "span") {
+      out.push(/class\s*=\s*"tg-spoiler"/.test(m[2] ?? "") ? '<span class="tg-spoiler">' : "<span>");
     } else if (tag === "a") {
       const href = /href\s*=\s*"([^"]*)"/i.exec(m[2] ?? "")?.[1] ?? "";
       const safe = /^(https?:\/\/|tg:\/\/)/i.test(href) ? href : "#";

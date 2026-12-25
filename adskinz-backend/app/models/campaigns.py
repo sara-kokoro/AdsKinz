@@ -43,7 +43,7 @@ class Campaign(Base, UUIDPrimaryKeyMixin, TimestampMixin, UpdatedAtMixin):
             "'paused_insufficient_balance', 'stopped', 'rejected')",
             name="status_valid",
         ),
-        CheckConstraint("cpm_bid >= 1.00", name="cpm_min"),
+        CheckConstraint("cpm_bid >= 0.50", name="cpm_min"),
         # total_budget is an isolated pot funded from the advertiser's wallet.
         # A brand-new campaign starts at $0 and is funded via a top-up
         # (min settings.MIN_CAMPAIGN_TOPUP per top-up), so 0 is a valid state.
@@ -52,7 +52,7 @@ class Campaign(Base, UUIDPrimaryKeyMixin, TimestampMixin, UpdatedAtMixin):
             "daily_budget IS NULL OR daily_budget >= 1.80", name="daily_budget_min"
         ),
         CheckConstraint(
-            "cpc_bid IS NULL OR (cpc_bid >= 0.01 AND cpc_bid <= 0.05)", name="cpc_bid_range"
+            "cpc_bid IS NULL OR (cpc_bid >= 0.010 AND cpc_bid <= 1.00)", name="cpc_bid_range"
         ),
         CheckConstraint("spent_usd >= 0", name="spent_non_negative"),
         Index("ix_campaigns_advertiser_status", "advertiser_id", "status"),

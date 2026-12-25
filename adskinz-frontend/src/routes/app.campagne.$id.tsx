@@ -68,7 +68,7 @@ function Body({ c }: { c: Campaign }) {
           {c.creatives.map((k) => (
             <div key={k.id} className={card}>
               {k.imageUrl && <img src={k.imageUrl} alt="" className="mb-3 max-h-56 w-full rounded-2xl object-cover" />}
-              <div className="whitespace-pre-wrap text-[14px]" dangerouslySetInnerHTML={{ __html: sanitizeAdHtml(k.copy) }} />
+              <div className="ad-html break-words text-[14px]" dangerouslySetInnerHTML={{ __html: sanitizeAdHtml(k.copy) }} />
               <p className="mt-2 inline-block rounded-lg bg-primary/15 px-3 py-1 text-[12px] font-semibold text-primary">{k.buttonLabel}</p>
               <div className="mt-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 text-[12px] text-subtle">
                 <span className="num">{t("camp.viewsClicks", { views: fmtInt(k.served), clicks: fmtInt(k.clicks) })}</span>

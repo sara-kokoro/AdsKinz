@@ -1,3 +1,4 @@
+import { adHtmlToPlainText } from "@/lib/sanitize";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { Sparkles } from "lucide-react";
@@ -8,7 +9,7 @@ import { PageHeader, btnGhost, btnPrimary, inputCls } from "@/components/app/Pag
 import { card } from "@/components/app/Q";
 import { CATEGORIES, LANGUAGES, LIMITS } from "@/lib/constants";
 import type { CampaignFormat } from "@/lib/api/types";
-import { t } from "@/i18n";
+import { t, getLang } from "@/i18n";
 import { CreativeFields, emptyDraft } from "@/components/app/CreativeFields";
 
 export const Route = createFileRoute("/app/campagne/nouvelle")({ component: New });
@@ -22,6 +23,9 @@ function New() {
   const [cat, setCat] = useState<string | null>(null);
   const [ads, setAds] = useState([emptyDraft()]);
   const [budget, setBudget] = useState("");
+  const [cpmInput, setCpm] = useState("");
+  const [cpc, setCpc] = useState("0.013");
+  const en = getLang() === "en";
   const [err, setErr] = useState("");
   const gen = useApiMutation((p: string) => api.campaigns.generateText({ prompt: p }), { onSuccess: (r) => setAds((a) => a.map((d, i) => (i === 0 ? { ...d, copy: r.text } : d))) });
   const create = useApiMutation(async (v: { body: Parameters<typeof api.campaigns.create>[0]; budget: number }) => {
@@ -37,8 +41,12 @@ function New() {
     const b = Number(budget);
     if (name.trim().length < 3) return setErr(t("camp.enterANameOf"));
     if (!/^https?:\/\/|^t\.me\//.test(url)) return setErr(t("camp.theLinkMustStart"));
-    if (ads.some((d) => d.copy.trim().length < LIMITS.minAdTextLength)) return setErr(t("camp.adTextMin", { min: LIMITS.minAdTextLength }));
+    if (ads.some((d) => adHtmlToPlainText(d.copy).trim().length < LIMITS.minAdTextLength)) return setErr(t("camp.adTextMin", { min: LIMITS.minAdTextLength }));
     if (b !== 0 && !(b >= LIMITS.minCampaignTopUp)) return setErr(`Budget minimum : $${LIMITS.minCampaignTopUp}.`);
+    const cpmMin = format === "channel" ? 0.5 : 0.8;
+    const cpm = cpmInput === "" ? cpmMin : Number(cpmInput);
+    if (!(cpm >= cpmMin && cpm <= 10)) return setErr(en ? `CPM must be between $${cpmMin} and $10.` : `Le CPM doit être entre ${cpmMin} $ et 10 $.`);
+    if (!(Number(cpc) >= 0.01 && Number(cpc) <= 1)) return setErr(en ? "CPC must be between $0.010 and $1." : "Le CPC doit être entre 0,010 $ et 1 $.");
     setErr("");
     create.mutate({
       budget: b,
@@ -47,8 +55,8 @@ function New() {
         format,
         language: lang,
         category: cat,
-        cpm: format === "channel" ? 2 : 1.5,
-        cpc: 0.05,
+        cpm,
+        cpc: Number(cpc),
         creatives: ads.map((d) => ({ ...d, destinationUrl: url.startsWith("t.me/") ? `https://${url}` : url })),
       },
     });
@@ -86,6 +94,10 @@ function New() {
         </div>
       ))}
       {ads.length < LIMITS.maxCreatives && <button className={`${btnGhost} w-full`} onClick={() => setAds([...ads, emptyDraft()])}>{t("x.addCreative")}</button>}
+      <div className={`${card} grid grid-cols-2 gap-3`}>
+        <label className="block text-[13px] font-semibold">{en ? "CPM ($ per 1,000 views)" : "CPM ($ pour 1 000 vues)"}<input type="number" inputMode="decimal" step="0.01" className={`${inputCls} num mt-1`} value={cpmInput} placeholder={format === "channel" ? "0.50" : "0.80"} onChange={(e) => setCpm(e.target.value)} /></label>
+        <label className="block text-[13px] font-semibold">{en ? "CPC ($ per click)" : "CPC ($ par clic)"}<input type="number" inputMode="decimal" step="0.001" className={`${inputCls} num mt-1`} value={cpc} onChange={(e) => setCpc(e.target.value)} /></label>
+      </div>
       <div className={`${card} space-y-2`}>
         <label className="block text-[13px] font-semibold">{t("camp.budgetUsdTakenFrom")}<input type="number" inputMode="decimal" className={`${inputCls} num mt-1`} value={budget} placeholder="0" onChange={(e) => setBudget(e.target.value)} /></label>
         <p className="text-[12px] text-subtle">{t("x.budgetOptional")}</p>
