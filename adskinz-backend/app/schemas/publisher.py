@@ -397,7 +397,7 @@ class WithdrawalListResponse(APIModel):
     availableBalance: Decimal = Decimal("0.00")
     heldBalance: Decimal = Decimal("0.00")
     minimum: Decimal = settings.MIN_WITHDRAWAL
-    fcfaRate: Decimal = settings.USD_FCFA_RATE
+    fcfaRate: int = settings.FCFA_PER_USDT_WITHDRAW
     eligible: bool = False
     eligibleAt: datetime | None = None
     ineligibleReason: str | None = None

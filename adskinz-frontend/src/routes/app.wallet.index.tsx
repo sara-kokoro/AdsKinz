@@ -5,7 +5,7 @@ import { PageHeader, Section, StatCard, btnGhost, btnPrimary } from "@/component
 import { Q, Empty } from "@/components/app/Q";
 import { Ledger } from "@/components/app/Ledger";
 import { fmtUsd } from "@/lib/format";
-import { t } from "@/i18n";
+import { t, getLang } from "@/i18n";
 
 export const Route = createFileRoute("/app/wallet/")({ component: WalletPage });
 
@@ -32,7 +32,7 @@ function WalletPage() {
       <div className="mb-6 grid grid-cols-2 gap-2">
         <Link to="/app/wallet/recharger" className={btnPrimary}>{t("dash.topUp")}</Link>
         <Link to="/app/wallet/retirer" className={btnGhost}>{t("landing.walletWithdraw")}</Link>
-        <Link to="/app/wallet/echanger" className={`${btnGhost} col-span-2`}>{t("x.exchange")}</Link>
+        <Link to="/app/wallet/echanger" className={`${btnGhost} col-span-2`}>{getLang() === "en" ? "Convert to FCFA" : "Convertir en FCFA"}</Link>
       </div>
       <Section title={t("wallet.latestActivity")} action={<Link to="/app/wallet/historique">{t("common.seeAll")}</Link>}>
         <Q q={l} empty={<Empty text={t("wallet.noActivity")} />}>{(res) => <Ledger entries={res.items.slice(0, 6)} />}</Q>

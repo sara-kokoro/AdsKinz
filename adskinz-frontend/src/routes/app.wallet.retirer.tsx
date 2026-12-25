@@ -10,7 +10,10 @@ import { t, getLang } from "@/i18n";
 import { CountrySelect } from "@/components/app/CountrySelect";
 import { FCFA_COUNTRIES, OPERATORS, type Country } from "@/lib/payouts";
 
-export const Route = createFileRoute("/app/wallet/retirer")({ component: Withdraw });
+export const Route = createFileRoute("/app/wallet/retirer")({
+  validateSearch: (s: Record<string, unknown>): { m?: "mobile" } => (s.m === "mobile" ? { m: "mobile" } : {}),
+  component: Withdraw,
+});
 
 function Withdraw() {
   const navigate = useNavigate();
@@ -18,7 +21,7 @@ function Withdraw() {
   const [amount, setAmount] = useState("");
   const [address, setAddress] = useState("");
   const [network, setNetwork] = useState<"ton" | "bnb">("ton");
-  const [method, setMethod] = useState<"mobile" | "paypal" | "crypto">("mobile");
+  const [method, setMethod] = useState<"mobile" | "paypal" | "crypto">(Route.useSearch().m ?? "crypto");
   const [country, setCountry] = useState<Country | null>(null);
   const [operator, setOperator] = useState("");
   const [holder, setHolder] = useState("");
@@ -51,7 +54,7 @@ function Withdraw() {
               <input type="number" aria-label={t("camp.amount")} className={`${inputCls} num`} placeholder={t("wallet.amountIn")} value={amount} onChange={(e) => setAmount(e.target.value)} />
               <button className={btnGhost} onClick={() => setAmount(String(max))}>Max</button>
             </div>
-            <div className="grid grid-cols-3 gap-2">{(["mobile", "paypal", "crypto"] as const).map((m) => <button key={m} onClick={() => { setMethod(m); setAddress(""); }} className={method === m ? btnPrimary : btnGhost}>{m === "mobile" ? "Mobile Money" : m === "paypal" ? "PayPal" : "Crypto"}</button>)}</div>
+            <div className="grid grid-cols-3 gap-2">{(["crypto", "paypal", "mobile"] as const).map((m) => <button key={m} onClick={() => { setMethod(m); setAddress(""); }} className={method === m ? btnPrimary : btnGhost}>{m === "mobile" ? "Mobile Money" : m === "paypal" ? "PayPal" : "Crypto"}</button>)}</div>
             {method === "mobile" && <>
               <CountrySelect value={country} lang={lang} onChange={(c) => { setCountry(c); setOperator(c.ops.length === 1 ? c.ops[0] : ""); }} />
               {country && <div className="grid grid-cols-2 gap-2">{country.ops.map((o) => (

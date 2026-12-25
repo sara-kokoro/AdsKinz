@@ -116,7 +116,7 @@ function wallet(d: DB): Wallet {
     campaignsBudget, lifetimeSpend: d.campaigns.reduce((s, c) => s + c.spent, 0), lifetimeEarnings: d.earned,
     fcfa: 0, lowBalance: d.deposited + d.earned < campaignsBudget * 0.1, lowBalanceThreshold: campaignsBudget * 0.1,
     minWithdrawalUsd: 50, minExchangeUsd: 5, exchangeEnabled: false, mobileMoneyEnabled: false, btcEnabled: false,
-    rates: { depositFcfaPerUsdt: 620, withdrawFcfaPerUsdt: 512, updatedAt: now() },
+    rates: { depositFcfaPerUsdt: 620, withdrawFcfaPerUsdt: 510, updatedAt: now() },
   };
 }
 function spend(d: DB, amount: number) {

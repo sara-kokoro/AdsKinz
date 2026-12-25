@@ -270,7 +270,7 @@ class Settings(BaseSettings):
 
     # --- Wallet: FCFA conversion (Exchange step) ---
     FCFA_PER_USDT_DEPOSIT: int = 620  # Mobile Money deposits are credited at this rate
-    FCFA_PER_USDT_WITHDRAW: int = 512  # earned USD -> FCFA (Exchange) and Mobile Money payouts
+    FCFA_PER_USDT_WITHDRAW: int = 510  # earned USD -> FCFA (Exchange) and Mobile Money payouts
     MIN_EXCHANGE_USD: Decimal = Decimal("5.00")
     # Both stay off until Mobile Money (MoneyFusion) payouts exist, so nobody
     # converts into a balance they cannot withdraw yet.
@@ -320,8 +320,6 @@ class Settings(BaseSettings):
     DEFAULT_CPC_BID: Decimal = Decimal("0.01")
     MIN_WITHDRAWAL: Decimal = Decimal("10.00")
     MIN_CHANNEL_SUBSCRIBERS: int = 200
-    # Taux appliqué aux retraits mobile money des pays FCFA (1 USD en FCFA).
-    USD_FCFA_RATE: Decimal = Decimal("510")
     MIN_CHANNEL_NAME_LENGTH: int = 5
     MAX_ADS_PER_DAY: int = 3
     # Ads per day allowed while a channel is in its trust window
