@@ -50,6 +50,9 @@ export function PublicShell({ children }: { children: ReactNode }) {
               {lang === "fr" ? "EN" : "FR"}
             </button>
             <Link to="/login" className="pressable hidden h-10 items-center rounded-xl px-3 text-[12px] font-semibold text-muted-foreground hover:text-foreground md:inline-flex">{t("landing.login")}</Link>
+            <Link to="/login" search={{ role: "publisher" }} className="pressable hidden h-10 items-center rounded-xl border border-border px-3 text-[12px] font-semibold text-muted-foreground transition-colors hover:border-magenta/40 hover:text-foreground lg:inline-flex">
+              {t("landing.navPublishers")}
+            </Link>
             <Link to="/login" search={{ role: "advertiser" }} className="pressable hidden h-10 items-center gap-1.5 rounded-xl gradient-brand px-4 text-[12px] font-bold text-primary-foreground shadow-lg shadow-primary/20 sm:inline-flex">
               {t("landing.navSignup")}<ArrowUpRight className="h-3.5 w-3.5" />
             </Link>
@@ -69,7 +72,8 @@ export function PublicShell({ children }: { children: ReactNode }) {
               ))}
               <div className="mt-3 grid grid-cols-2 gap-2">
                 <button onClick={() => setLang(lang === "fr" ? "en" : "fr")} className="min-h-11 rounded-xl border border-border bg-surface text-[12px] font-bold">{lang === "fr" ? "English" : "Français"}</button>
-                <Link to="/login" onClick={() => setOpen(false)} className="inline-flex min-h-11 items-center justify-center rounded-xl gradient-brand px-4 text-[12px] font-bold text-primary-foreground">{t("landing.navSignup")}</Link>
+                <Link to="/login" search={{ role: "publisher" }} onClick={() => setOpen(false)} className="inline-flex min-h-11 items-center justify-center rounded-xl border border-border px-4 text-[12px] font-bold">{t("landing.navPublishers")}</Link>
+                <Link to="/login" search={{ role: "advertiser" }} onClick={() => setOpen(false)} className="inline-flex min-h-11 items-center justify-center rounded-xl gradient-brand px-4 text-[12px] font-bold text-primary-foreground">{t("landing.navSignup")}</Link>
               </div>
             </nav>
           </div>
