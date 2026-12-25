@@ -36,7 +36,7 @@ class Channel(Base, UUIDPrimaryKeyMixin, TimestampMixin, UpdatedAtMixin):
     __tablename__ = "channels"
     __table_args__ = (
         CheckConstraint("char_length(name) >= 5", name="name_min_length"),
-        CheckConstraint("subscriber_count >= 500", name="subscribers_min"),
+        CheckConstraint("subscriber_count >= 200", name="subscribers_min"),
         CheckConstraint("max_ads_per_day BETWEEN 0 AND 3", name="ads_per_day_range"),
         CheckConstraint(
             "status IN ('pending_moderation', 'approved_not_started', "

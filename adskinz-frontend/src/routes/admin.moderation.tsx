@@ -173,8 +173,8 @@ function Withdrawals() {
                     <Field label="Gains cumulés" value={fmtUsd(w.lifetimeEarnings)} />
                   </div>
                   <p className="mt-3 break-all rounded-xl bg-background/60 px-3 py-2 font-mono text-[12px]">{w.address}</p>
-                  {w.memo && <p className="mt-2 text-[12px]">Mémo : <b className="font-mono">{w.memo}</b></p>}
-                  {view === "pending" ? <Decision kind="withdrawals" id={w.id} approveLabel="Approuver et payer" /> : <MarkPaid id={w.id} />}
+                  {w.memo && <p className="mt-2 text-[12px]">{w.method.startsWith("USDT") ? "Mémo" : "Bénéficiaire"} : <b className="font-mono">{w.memo}</b></p>}
+                  {view === "pending" ? <Decision kind="withdrawals" id={w.id} approveLabel="Approuver et payer" /> : <MarkPaid id={w.id} manual={!w.method.startsWith("USDT")} />}
                 </div>
               ))}
             </div>
@@ -185,9 +185,9 @@ function Withdrawals() {
   );
 }
 
-function MarkPaid({ id }: { id: string }) {
+function MarkPaid({ id, manual }: { id: string; manual: boolean }) {
   const [open, setOpen] = useState(false);
   const paid = useApiMutation((tx: string) => api.admin.markPaid(id, tx), { invalidate: [["admin"]], success: "Marqué comme payé" });
   if (!open) return <button onClick={() => setOpen(true)} className={`${btnPrimary} mt-4 w-full`}>J'ai envoyé le paiement</button>;
-  return <InlineForm minLength={8} placeholder="Hash de la transaction" submitLabel="Marquer payé" busy={paid.isPending} onSubmit={(v) => paid.mutate(v)} onCancel={() => setOpen(false)} />;
+  return <InlineForm minLength={manual ? 0 : 8} placeholder={manual ? "Référence (facultatif)" : "Hash de la transaction"} submitLabel="Valider le paiement" busy={paid.isPending} onSubmit={(v) => paid.mutate(v)} onCancel={() => setOpen(false)} />;
 }

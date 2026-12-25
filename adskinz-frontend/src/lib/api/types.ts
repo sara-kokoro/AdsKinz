@@ -230,7 +230,7 @@ export type Withdrawal = {
   requestedAt: string | null;
   paidAt: string | null;
 };
-export type WithdrawalList = {
+export type WithdrawalList = { fcfaRate?: number; 
   items: Withdrawal[];
   total: number;
   availableBalance: number;

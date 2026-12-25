@@ -11,6 +11,7 @@ from typing import Literal
 from pydantic import Field, field_validator, model_validator
 
 from app.config import settings
+from app.core.payouts import COUNTRIES
 from app.core.enums import AD_LANGUAGES, MiniAppFormat, WEEKDAY_KEYS
 from app.schemas.common import APIModel, RequestModel
 
@@ -332,7 +333,10 @@ WITHDRAWAL_METHOD_LABEL = {"ton": "USDT TON", "bnb": "USDT BEP20"}
 
 class WithdrawalCreateRequest(RequestModel):
     amount: Decimal
-    network: Literal["ton", "bnb"] = "ton"
+    network: Literal["ton", "bnb", "mobile", "paypal"] = "ton"
+    country: str | None = None
+    operator: str | None = None
+    holder: str | None = Field(default=None, max_length=60)
     destination_address: str = Field(alias="address")
     memo_comment: str | None = Field(default=None, alias="memo", max_length=120)
 
@@ -346,6 +350,22 @@ class WithdrawalCreateRequest(RequestModel):
     @model_validator(mode="after")
     def _address(self) -> "WithdrawalCreateRequest":
         value = (self.destination_address or "").strip()
+        if self.network == "paypal":
+            if not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", value) or len(value) > 128:
+                raise ValueError("A valid PayPal email is required.")
+            self.destination_address = value
+            return self
+        if self.network == "mobile":
+            country = COUNTRIES.get(self.country or "")
+            if not country or self.operator not in country[1]:
+                raise ValueError("Unsupported country or operator.")
+            digits = re.sub(r"[\s().+-]", "", value)
+            if not re.match(r"^\d{7,12}$", digits):
+                raise ValueError("A valid phone number (without country code) is required.")
+            if len((self.holder or "").strip()) < 3:
+                raise ValueError("The account holder name is required.")
+            self.destination_address = f"+{country[0]} {digits}"
+            return self
         ok = TON_ADDRESS_RE.match(value) if self.network == "ton" else EVM_ADDRESS_RE.match(value)
         if not ok:
             raise ValueError(
@@ -377,6 +397,7 @@ class WithdrawalListResponse(APIModel):
     availableBalance: Decimal = Decimal("0.00")
     heldBalance: Decimal = Decimal("0.00")
     minimum: Decimal = settings.MIN_WITHDRAWAL
+    fcfaRate: Decimal = settings.USD_FCFA_RATE
     eligible: bool = False
     eligibleAt: datetime | None = None
     ineligibleReason: str | None = None

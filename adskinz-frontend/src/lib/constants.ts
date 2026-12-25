@@ -6,7 +6,7 @@ export const SUPPORT_TELEGRAM = (import.meta.env["VITE_SUPPORT_TELEGRAM"] as str
 export const SUPPORT_EMAIL = (import.meta.env["VITE_SUPPORT_EMAIL"] as string | undefined) || "";
 
 export const LIMITS = {
-  minChannelSubscribers: 500,
+  minChannelSubscribers: 200,
   minCampaignTopUp: 3,
   minAdTextLength: 10,
   maxCreatives: 6,

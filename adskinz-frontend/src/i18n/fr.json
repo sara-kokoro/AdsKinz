@@ -310,7 +310,7 @@
     "amount_too_low": "Montant trop bas.",
     "not_found": "Introuvable.",
     "bot_not_admin": "@adskinzbot n'est pas admin de ta chaîne. Ajoute-le avec les droits publier et supprimer.",
-    "not_enough_subscribers": "Ta chaîne doit avoir au moins 500 abonnés.",
+    "not_enough_subscribers": "Ta chaîne doit avoir au moins 200 abonnés.",
     "validation_error": "Certains champs sont invalides.",
     "config_missing": "L'adresse du serveur n'est pas configurée."
   },
@@ -556,7 +556,7 @@
     "listMeta": "{{format}} · {{views}} vues · {{spent}} / {{budget}}"
   },
   "mgmt": {
-    "youDonTHave": "Tu n'as pas encore de chaîne. Il te faut 500 abonnés, un lien public et @adskinzbot administrateur.",
+    "youDonTHave": "Tu n'as pas encore de chaîne. Il te faut 200 abonnés, un lien public et @adskinzbot administrateur.",
     "monetizeYourMiniApp": "Monétise ta Mini App avec des interstitiels via le SDK Kinz-ID.",
     "deliveryStartsOnceYour": "La diffusion commence après validation de ton support.",
     "yourChannelsAndMini": "Tes chaînes et Mini Apps réunies dans un même studio.",
@@ -692,7 +692,7 @@
     "depositNoteN": "Minimum {{min}} $. Ton solde est crédité après {{n}} confirmations du réseau.",
     "badAddress": "Cette adresse n'a pas le bon format pour {{net}}.",
     "minWithdraw": "Le minimum de retrait est {{min}}.",
-    "withdrawNote": "Minimum {{min}} · USDT sur TON ou BEP20 · Vérifie bien l'adresse et le réseau.",
+    "withdrawNote": "Minimum {{min}} · Vérifie bien tes informations de paiement avant de valider.",
     "memo": "Mémo"
   },
   "pay": {

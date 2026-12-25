@@ -29,6 +29,7 @@ from fastapi import APIRouter, Query, status
 from sqlalchemy import func, or_, select
 
 from app.config import settings
+from app.core.payouts import FCFA_COUNTRIES, OPERATORS
 from app.core.deps import ClientIPHashDep, CurrentPublisherDep, SessionDep
 from app.core.enums import ChannelStatus, MiniAppStatus, WithdrawalStatus
 from app.core.errors import (
@@ -1030,13 +1031,25 @@ async def create_withdrawal(
             "Your available balance does not cover this withdrawal amount."
         )
 
+    memo = payload.memo_comment or settings.DEFAULT_WITHDRAWAL_MEMO
+    if payload.network == "mobile":
+        label = f"{payload.country} · {OPERATORS[payload.operator]}"
+        memo = (payload.holder or "").strip()
+        if payload.country in FCFA_COUNTRIES:
+            fcfa = int(payload.amount * settings.USD_FCFA_RATE)
+            memo += f" · {fcfa:,} FCFA".replace(",", " ")
+    elif payload.network == "paypal":
+        label, memo = "PayPal", None
+    else:
+        label = WITHDRAWAL_METHOD_LABEL[payload.network]
+
     withdrawal = Withdrawal(
         publisher_id=publisher.id,
         amount_usd=payload.amount,
         network=payload.network,
-        method_label=WITHDRAWAL_METHOD_LABEL[payload.network],
+        method_label=label,
         destination_address=payload.destination_address,
-        memo_comment=payload.memo_comment or settings.DEFAULT_WITHDRAWAL_MEMO,
+        memo_comment=memo,
         requested_at=datetime.now(UTC),
         requested_ip_hash=ip_hash,
     )

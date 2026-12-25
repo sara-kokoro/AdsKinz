@@ -20,7 +20,7 @@ function History() {
       <Section title={t("wallet.withdrawals")}>
         <Q q={w} empty={<Empty text={t("wallet.noWithdrawals")} />}>{(res) => <div className="space-y-2">{res.items.map((x) => (
           <div key={x.id} className={`${card} grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2`}>
-            <div className="min-w-0"><p className="num font-semibold">{fmtUsd(x.amount)}</p><p className="text-[12px] text-subtle">USDT TON · {x.requestedAt ? fmtDate(x.requestedAt) : ""}</p></div>
+            <div className="min-w-0"><p className="num font-semibold">{fmtUsd(x.amount)}</p><p className="text-[12px] text-subtle">{x.method} · {x.requestedAt ? fmtDate(x.requestedAt) : ""}</p></div>
             <StatusBadge status={x.status} />
           </div>))}</div>}</Q>
       </Section>

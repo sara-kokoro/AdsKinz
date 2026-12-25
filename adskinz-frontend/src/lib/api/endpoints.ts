@@ -135,7 +135,7 @@ export const api = {
     paymentoCheckout: (network: string, amount: number) => apiFetch<{ payment_url: string }>("/billing/paymento-order", { method: "POST", json: { network, amount } }),
     paymentoCheck: () => apiFetch<{ credited: number }>("/billing/paymento-check", { method: "POST" }),
     // Retraits : USDT sur TON ("UQ…") ou BEP20 / BNB Smart Chain ("0x…").
-    withdraw: (b: { amount: number; address: string; network: "ton" | "bnb"; memo?: string }) =>
+    withdraw: (b: { amount: number; address: string; network: "ton" | "bnb" | "mobile" | "paypal"; memo?: string; country?: string; operator?: string; holder?: string }) =>
       apiFetch<WithdrawalList["items"][number]>("/publisher/withdrawals", { method: "POST", json: b }),
   },
   campaigns: {

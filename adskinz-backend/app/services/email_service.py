@@ -411,8 +411,9 @@ async def send_withdrawal_paid(to: str, *, amount: Any, tx_hash: str | None) -> 
         to, _("retrait envoyé", "withdrawal sent"), _("Votre retrait a été envoyé", "Your withdrawal has been sent"),
         _("Nous avons procédé au paiement de votre retrait.", "We have paid out your withdrawal."),
         icon="check",
-        rows={_("Montant", "Amount"): f"${amount} USDT", _("Transaction", "Transaction"): tx_hash or _("en attente de confirmation", "pending confirmation")},
-        preheader=_(f"${amount} USDT envoyés", f"${amount} USDT sent"),
+        rows={_("Montant", "Amount"): f"${amount}",
+              **({_("Référence", "Reference"): tx_hash} if tx_hash and tx_hash != "MANUEL" else {})},
+        preheader=_(f"${amount} envoyés", f"${amount} sent"),
     )
 
 

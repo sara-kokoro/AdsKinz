@@ -310,7 +310,7 @@
     "amount_too_low": "Amount too low.",
     "not_found": "Not found.",
     "bot_not_admin": "@adskinzbot is not an admin of your channel. Add it with post and delete rights.",
-    "not_enough_subscribers": "Your channel needs at least 500 subscribers.",
+    "not_enough_subscribers": "Your channel needs at least 200 subscribers.",
     "validation_error": "Some fields are invalid.",
     "config_missing": "The server address is not configured."
   },
@@ -556,7 +556,7 @@
     "listMeta": "{{format}} · {{views}} views · {{spent}} / {{budget}}"
   },
   "mgmt": {
-    "youDonTHave": "You don't have a channel yet. You need 500 subscribers, a public link and @adskinzbot as administrator.",
+    "youDonTHave": "You don't have a channel yet. You need 200 subscribers, a public link and @adskinzbot as administrator.",
     "monetizeYourMiniApp": "Monetize your Mini App with interstitials through the Kinz-ID SDK.",
     "deliveryStartsOnceYour": "Delivery starts once your channel or app is approved.",
     "yourChannelsAndMini": "Your channels and Mini Apps, together in one studio.",
@@ -692,7 +692,7 @@
     "depositNoteN": "Minimum ${{min}}. Your balance is credited after {{n}} network confirmations.",
     "badAddress": "This address isn't in the right format for {{net}}.",
     "minWithdraw": "The minimum withdrawal is {{min}}.",
-    "withdrawNote": "Minimum {{min}} · USDT on TON or BEP20 · Double-check the address and network.",
+    "withdrawNote": "Minimum {{min}} · Double-check your payout details before confirming.",
     "memo": "Memo"
   },
   "pay": {

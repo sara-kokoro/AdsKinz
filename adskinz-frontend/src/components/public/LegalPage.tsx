@@ -44,7 +44,7 @@ const TERMS: Item[] = [
   {
     h: "5. Chaînes Telegram et Mini Apps (éditeurs)",
     p: [
-      "Pour être éligible à la diffusion publicitaire, une chaîne doit compter au minimum 500 abonnés, vérifiés en temps réel auprès de Telegram, et désigner @adskinzbot comme administrateur avec les droits de publication et de suppression de messages. Une chaîne qui repasse sous ce seuil est automatiquement suspendue.",
+      "Pour être éligible à la diffusion publicitaire, une chaîne doit compter au minimum 200 abonnés, vérifiés en temps réel auprès de Telegram, et désigner @adskinzbot comme administrateur avec les droits de publication et de suppression de messages. Une chaîne qui repasse sous ce seuil est automatiquement suspendue.",
       "Après validation, une chaîne entre dans une période de confiance de 72 heures durant laquelle la diffusion est limitée à une publicité par jour, avant de passer en diffusion normale (jusqu'à trois publicités par jour).",
       "Les Mini Apps intègrent les publicités interstitielles via le kit de développement Kinz-ID fourni par AdsKinz. L'éditeur est responsable de la bonne intégration de ce kit et du respect, par sa Mini App, des règles de la plateforme Telegram.",
       "Les gains générés par une chaîne ou une Mini App sont crédités sur le solde gagné du compte de l'éditeur, selon la répartition de revenus définie à l'article 6.",

@@ -919,12 +919,13 @@ async def mark_withdrawal_paid(
     from app.core.enums import AuditAction
 
     tx_hash = (payload or {}).get("txHash", "").strip()
-    if len(tx_hash) < 8:
-        raise ValidationError("A valid transaction hash is required.")
-
     withdrawal = await session.get(Withdrawal, withdrawal_id)
     if withdrawal is None:
         raise NotFoundError("Withdrawal request not found.")
+    if withdrawal.network in ("mobile", "paypal"):
+        tx_hash = tx_hash[:128] or "MANUEL"  # envoi manuel : référence facultative
+    elif len(tx_hash) < 8:
+        raise ValidationError("A valid transaction hash is required.")
     if withdrawal.status != WithdrawalStatus.APPROVED.value:
         raise ValidationError("Only an approved withdrawal can be marked as paid.")
 

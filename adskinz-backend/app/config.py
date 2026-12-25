@@ -319,7 +319,9 @@ class Settings(BaseSettings):
     MAX_CPC_BID: Decimal = Decimal("0.05")
     DEFAULT_CPC_BID: Decimal = Decimal("0.01")
     MIN_WITHDRAWAL: Decimal = Decimal("10.00")
-    MIN_CHANNEL_SUBSCRIBERS: int = 500
+    MIN_CHANNEL_SUBSCRIBERS: int = 200
+    # Taux appliqué aux retraits mobile money des pays FCFA (1 USD en FCFA).
+    USD_FCFA_RATE: Decimal = Decimal("510")
     MIN_CHANNEL_NAME_LENGTH: int = 5
     MAX_ADS_PER_DAY: int = 3
     # Ads per day allowed while a channel is in its trust window
