@@ -485,8 +485,8 @@ async def verify_channel_bot(
     if suspended_reason:
         from app.services import email_service
 
-        await email_service.send_email(
-            publisher.email, "AdsKinz — channel suspended", f'Your channel "{channel.name}" was suspended. {suspended_reason}'
+        await email_service.send_channel_suspended(
+            publisher.email, channel_name=channel.name, reason=suspended_reason
         )
     return await _channel_response(session, channel)
 

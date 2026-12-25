@@ -22,6 +22,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from app.core.language import normalize, request_language
 from app.config import settings
 from app.core.errors import register_exception_handlers
 from app.database import dispose_engine
@@ -193,6 +194,15 @@ def create_app() -> FastAPI:
         max_age=3600,
     )
     app.add_middleware(GZipMiddleware, minimum_size=1024)
+
+    @app.middleware("http")
+    async def _app_language(request, call_next):
+        token = request_language.set(normalize(request.headers.get("x-app-language")))
+        try:
+            return await call_next(request)
+        finally:
+            request_language.reset(token)
+
 
     if settings.ALLOWED_HOSTS:
         app.add_middleware(

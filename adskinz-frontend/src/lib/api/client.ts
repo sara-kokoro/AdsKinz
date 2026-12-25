@@ -1,3 +1,4 @@
+import { getLang } from "@/i18n";
 import { clearSession, getSession, onSessionExpired, setSession, type Scope } from "./session";
 
 export type FieldError = { field: string; message: string };
@@ -59,6 +60,7 @@ export async function apiFetch<T>(path: string, init: Init = {}): Promise<T> {
         signal: ctrl.signal,
         headers: {
           ...(json !== undefined ? { "Content-Type": "application/json" } : {}),
+          "X-App-Language": getLang(),
           ...(auth !== false && s ? { Authorization: `Bearer ${s.accessToken}` } : {}),
           ...(rest.headers as Record<string, string> | undefined),
         },

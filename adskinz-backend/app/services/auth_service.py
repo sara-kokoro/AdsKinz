@@ -50,6 +50,7 @@ from app.schemas.auth import (
     TokenResponse,
     UserProfile,
 )
+from app.core.language import request_language
 from app.services import account_service, email_service, telegram_auth
 
 logger = logging.getLogger(__name__)
@@ -145,6 +146,7 @@ def _generate_verification_code() -> str:
 
 
 async def _set_verification_code(session: AsyncSession, account: UserAccount) -> str:
+    account.language = request_language.get() or account.language
     code = _generate_verification_code()
     account.email_verification_code = code
     account.email_verification_expires_at = datetime.now(UTC) + timedelta(hours=3)

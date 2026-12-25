@@ -297,23 +297,13 @@ async def bot_admin_check() -> dict:
                 summary["suspended"] += 1
 
     for email, channel_name, details in notices:
-        sent = await email_service.send_email(
-            email,
-            "AdsKinz — bot admin rights required",
-            (
-                f"@{settings.BOT_USERNAME} could not verify administrator rights for "
-                f'"{channel_name}". Please restore its post and delete permissions. '
-                f"Check detail: {details}"
-            ),
+        sent = await email_service.send_bot_rights_required(
+            email, channel_name=channel_name, details=details
         )
         summary["publisher_notifications"] += int(sent)
 
     for email, channel_name, reason in admin_notices:
-        await email_service.send_email(
-            email,
-            "AdsKinz — channel suspended",
-            f'Your channel "{channel_name}" was suspended. {reason}',
-        )
+        await email_service.send_channel_suspended(email, channel_name=channel_name, reason=reason)
 
     if summary["failed"] or admin_notices:
         await cache_delete_pattern("adsel:*")

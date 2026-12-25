@@ -81,10 +81,8 @@ async def on_my_chat_member(event: ChatMemberUpdated) -> None:
                 publisher = await session.get(Publisher, channel.publisher_id)
                 await session.commit()
                 if publisher:
-                    await email_service.send_email(
-                        publisher.email,
-                        "AdsKinz — channel suspended",
-                        f'Your channel "{channel.name}" was suspended. {reason}',
+                    await email_service.send_channel_suspended(
+                        publisher.email, channel_name=channel.name, reason=reason
                     )
             return
 

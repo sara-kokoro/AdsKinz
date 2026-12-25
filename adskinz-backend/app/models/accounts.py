@@ -71,6 +71,7 @@ class UserAccount(Base, UUIDPrimaryKeyMixin, TimestampMixin, UpdatedAtMixin):
 
     display_name: Mapped[str | None] = mapped_column(String(120))
     country: Mapped[str | None] = mapped_column(String(64))
+    language: Mapped[str | None] = mapped_column(String(2))
     active_mode: Mapped[str] = mapped_column(
         String(16), nullable=False, default="advertiser", server_default="advertiser"
     )

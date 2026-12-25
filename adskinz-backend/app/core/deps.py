@@ -18,6 +18,7 @@ from app.core.errors import (
     PermissionDeniedError,
     RateLimitError,
 )
+from app.core.language import request_language
 from app.core.security import decode_token, hash_ip
 from app.database import get_session
 from app.models.accounts import AdminUser, Advertiser, Publisher, UserAccount
@@ -148,6 +149,11 @@ async def get_current_user(
         raise AccountBlockedError(
             "This account has been suspended. Contact support for more information."
         )
+
+    lang = request_language.get()
+    if lang and account.language != lang:
+        account.language = lang
+        await session.commit()
 
     mode = Role.PUBLISHER if account.active_mode == Role.PUBLISHER.value else Role.ADVERTISER
     return CurrentUser(id=account.id, email=account.email, role=mode, account=account)
