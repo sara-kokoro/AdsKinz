@@ -13,7 +13,7 @@ import type {
 // cette fonction est le seul endroit qui connaît cette forme brute.
 // Le backend stocke déjà le « @ » devant le pseudo : on l'enlève, l'affichage le remet.
 export type Placement = { placementId: string; channelName: string; isPrivate: boolean; live: boolean; postLink: string | null; postedAt: string };
-type PrivatePreview = { title: string; subscribers: number | null; minSubscribers: number; botReady: boolean; photo: string | null; suggestedCategory: string | null };
+type PrivatePreview = { title: string; subscribers: number | null; minSubscribers: number; botReady: boolean; photo: string | null; suggestedCategory: string | null; suggestedLanguage: string | null };
 
 export type DepositEntry = {
   id: string; kind: "momo" | "crypto"; status: "pending" | "credited" | "cancelled" | "expired"; network: string;
@@ -177,12 +177,13 @@ export const api = {
       apiFetch<Campaign>(`/advertiser/campaigns/${id}`, { method: "PATCH", json: { status } }),
     addCreative: (id: string, b: { copy: string; buttonLabel: string; destinationUrl: string; imageUrl: string | null }) =>
       apiFetch<Creative>(`/advertiser/campaigns/${id}/creatives`, { method: "POST", json: b }),
-    updateCreative: (id: string, kid: string, b: { isActive: boolean }) =>
+    updateCreative: (id: string, kid: string, b: { isActive?: boolean; copy?: string; buttonLabel?: string; destinationUrl?: string; imageUrl?: string | null }) =>
       apiFetch<Creative>(`/advertiser/campaigns/${id}/creatives/${kid}`, { method: "PATCH", json: b }),
     deleteCreative: (id: string, kid: string) =>
       apiFetch<unknown>(`/advertiser/campaigns/${id}/creatives/${kid}`, { method: "DELETE" }),
     generateText: (b: { prompt: string }) =>
       apiFetch<{ copy: string }>("/advertiser/creatives/generate", { method: "POST", json: b }).then((r) => ({ text: r.copy })),
+    linkPreview: (link: string) => apiFetch<{ found: boolean; title?: string; logo?: string | null }>(`/advertiser/link-preview${qs({ link })}`),
     uploadImage: async (file: File) => {
       const r = await apiFetch<{ upload_url: string; public_url: string; content_type: string }>("/advertiser/creatives/upload-url", { method: "POST", json: { contentType: file.type } });
       const put = await fetch(r.upload_url, { method: "PUT", headers: { "Content-Type": r.content_type }, body: file });

@@ -81,6 +81,7 @@ async def preview(chat_id: int, publisher: CurrentPublisherDep, session: Session
         if photo and len(photo) <= 300_000 else None,
         "suggestedCategory": await channel_category_service.suggest_from_posts(chat_id, row.title)
         if ready else None,
+        "suggestedLanguage": await channel_category_service.suggest_language(chat_id) if ready else None,
     }
 
 

@@ -20,6 +20,7 @@ class CampaignFormat(StrEnum):
     NATIVE_POST = "native_post"
     INTERSTITIAL = "interstitial"
     POP_INTERSTITIAL = "pop_interstitial"
+    MIXED = "mixed"  # posts de chaîne + interstitiels
 
 
 class CampaignStatus(StrEnum):

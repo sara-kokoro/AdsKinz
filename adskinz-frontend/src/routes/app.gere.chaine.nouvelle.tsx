@@ -10,7 +10,7 @@ import { card } from "@/components/app/Q";
 import { CATEGORIES, LANGUAGES, LIMITS, POSTING_BOT } from "@/lib/constants";
 import { seo } from "@/components/public/PublicShell";
 import { fmtInt } from "@/lib/format";
-import { t } from "@/i18n";
+import { t, getLang } from "@/i18n";
 import { PrivateChannel } from "@/components/app/PrivateChannel";
 import { StartTimes, fitTimes, toSlots, hhmm } from "@/components/app/StartTimes";
 
@@ -29,6 +29,7 @@ function Add() {
   const [language, setLanguage] = useState("fr");
   const [category, setCategory] = useState("other");
   const [categoryTouched, setCategoryTouched] = useState(false);
+  const [languageTouched, setLanguageTouched] = useState(false);
   const [privateFlow, setPrivateFlow] = useState(false);
   const [ads, setAds] = useState(1);
   const [times, setTimes] = useState(() => fitTimes([], 1));
@@ -51,6 +52,9 @@ function Add() {
   useEffect(() => {
     if (info?.suggestedCategory && !categoryTouched) setCategory(info.suggestedCategory);
   }, [info?.suggestedCategory, categoryTouched]);
+  useEffect(() => {
+    if (info?.suggestedLanguage && !languageTouched) setLanguage(info.suggestedLanguage);
+  }, [info?.suggestedLanguage, languageTouched]);
   const blocked = !!info && (info.alreadyAdded || !info.meetsMinimum);
   const admin = adminUser.trim();
   const adminValid = /^(\d{5,15}|@?[A-Za-z][A-Za-z0-9_]{3,31})$/.test(admin);
@@ -76,7 +80,7 @@ function Add() {
             {info.alreadyAdded && <p className="mt-3 flex items-start gap-2 text-[12px] text-danger"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />{info.addedByYou ? t("chan.youVeAlreadyAdded") : t("chan.thisChannelIsAlready")}</p>}
             {!info.alreadyAdded && !info.meetsMinimum && <p className="mt-3 flex items-start gap-2 text-[12px] text-danger"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />{t("chan.needMinSubs", { min: fmtInt(info.minSubscribers), n: fmtInt(info.subscribers) })}</p>}
             {!info.alreadyAdded && info.meetsMinimum && (info.botIsAdmin && info.botCanPost && info.botCanDelete ? <p className="mt-3 flex items-center gap-2 text-[12px] text-success"><Check className="h-4 w-4" />{t("chan.botAdminOk", { bot: POSTING_BOT })}</p> : <p className="mt-3 text-[12px] text-warning">{t("chan.botNotYetAdmin", { bot: POSTING_BOT })}</p>)}</div>}
-          <label className="block text-[13px] font-semibold">{t("chan.channelName")}{info?.title ? ` ${t("chan.readFromTelegram")}` : ""}<input className={`${inputCls} mt-2`} placeholder={t("chan.myTelegramChannel")} value={title} onChange={(e) => setTitle(e.target.value)} /></label><label className="block text-[13px] font-semibold">{t("adm.wizardLabel")}<input className={`${inputCls} mt-2`} placeholder={t("adm.placeholder")} value={adminUser} onChange={(e) => setAdminUser(e.target.value)} autoCapitalize="none" autoCorrect="off" /></label><p className="-mt-2 text-[12px] text-muted-foreground">{t("adm.wizardHint", { bot: POSTING_BOT })}</p>{admin && !adminValid && <p className="-mt-2 text-[12px] text-danger">{t("adm.invalid")}</p>}<div className="grid grid-cols-2 gap-3"><select aria-label={t("chan.language")} className={inputCls} value={language} onChange={(e) => setLanguage(e.target.value)}>{LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.label}</option>)}</select><select aria-label={t("chan.topic")} className={inputCls} value={category} onChange={(e) => { setCategory(e.target.value); setCategoryTouched(true); }}>{CATEGORIES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</select></div><label className="block text-[13px] font-semibold">{t("chan.adsPerDay")} <span className="num float-right text-primary">{ads} / {LIMITS.maxAdsPerDay}</span><input type="range" min={1} max={LIMITS.maxAdsPerDay} value={ads} onChange={(e) => { const n = Number(e.target.value); setAds(n); setTimes(fitTimes(times, n)); }} className="mt-4 w-full accent-primary" /><span className="mt-2 block text-[11px] font-normal text-subtle">{t("chan.duringTheFirst72")}</span></label><StartTimes times={times} onChange={setTimes} /></div>
+          <label className="block text-[13px] font-semibold">{t("chan.channelName")}{info?.title ? ` ${t("chan.readFromTelegram")}` : ""}<input className={`${inputCls} mt-2`} placeholder={t("chan.myTelegramChannel")} value={title} onChange={(e) => setTitle(e.target.value)} /></label><label className="block text-[13px] font-semibold">{t("adm.wizardLabel")}<input className={`${inputCls} mt-2`} placeholder={t("adm.placeholder")} value={adminUser} onChange={(e) => setAdminUser(e.target.value)} autoCapitalize="none" autoCorrect="off" /></label><p className="-mt-2 text-[12px] text-muted-foreground">{t("adm.wizardHint", { bot: POSTING_BOT })}</p>{admin && !adminValid && <p className="-mt-2 text-[12px] text-danger">{t("adm.invalid")}</p>}<div className="grid grid-cols-2 gap-3"><select aria-label={t("chan.language")} className={inputCls} value={language} onChange={(e) => { setLanguage(e.target.value); setLanguageTouched(true); }}>{LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.label}</option>)}</select><select aria-label={t("chan.topic")} className={inputCls} value={category} onChange={(e) => { setCategory(e.target.value); setCategoryTouched(true); }}>{CATEGORIES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}</select></div>{info?.suggestedLanguage && !languageTouched && <p className="text-[12px] text-subtle">{getLang() === "en" ? "Language detected from your latest posts. You can change it." : "Langue détectée d’après tes derniers posts. Tu peux la changer."}</p>}<label className="block text-[13px] font-semibold">{t("chan.adsPerDay")} <span className="num float-right text-primary">{ads} / {LIMITS.maxAdsPerDay}</span><input type="range" min={1} max={LIMITS.maxAdsPerDay} value={ads} onChange={(e) => { const n = Number(e.target.value); setAds(n); setTimes(fitTimes(times, n)); }} className="mt-4 w-full accent-primary" /><span className="mt-2 block text-[11px] font-normal text-subtle">{t("chan.duringTheFirst72")}</span></label><StartTimes times={times} onChange={setTimes} /></div>
         <div className="flex gap-2"><button onClick={() => setStep(1)} className={btnGhost}><ArrowLeft className="h-4 w-4" />{t("common.back")}</button><button disabled={!infoValid} onClick={() => setStep(3)} className={`${btnPrimary} flex-1`}>{t("chan.check")} <ArrowRight className="h-4 w-4" /></button></div>
       </div>}
       {step === 3 && <div className="space-y-4">

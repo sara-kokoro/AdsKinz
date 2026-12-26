@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ImagePlus, X } from "lucide-react";
+import { Bold, EyeOff, ImagePlus, Italic, Quote, Underline, X } from "lucide-react";
 import { toast } from "sonner";
 import { inputCls } from "@/components/app/PageHeader";
 import { api } from "@/lib/api/endpoints";
@@ -31,6 +31,21 @@ export function CreativeFields({ value, onChange }: { value: Draft; onChange: (v
   const [busy, setBusy] = useState(false);
   const area = useRef<HTMLDivElement>(null);
   const en = getLang() === "en";
+  // L'envoi est asynchrone : on garde la dernière saisie pour ne pas l'écraser.
+  const latest = useRef(value);
+  latest.current = value;
+  const pick = async (file: File | undefined) => {
+    if (!file) return;
+    setBusy(true);
+    try {
+      const imageUrl = await api.campaigns.uploadImage(file);
+      onChange({ ...latest.current, imageUrl });
+    } catch (e) {
+      toast.error(`${en ? "Image upload failed" : "L’envoi de l’image a échoué"}${e instanceof Error ? ` : ${e.message}` : ""}`);
+    } finally {
+      setBusy(false);
+    }
+  };
   // Texte venu d'ailleurs (suggestion IA, remise à zéro) : on le réaffiche.
   useEffect(() => {
     const el = area.current;
@@ -56,11 +71,11 @@ export function CreativeFields({ value, onChange }: { value: Draft; onChange: (v
   };
   const exec = (command: string) => { area.current?.focus(); document.execCommand(command); sync(); };
   const tools = [
-    { label: en ? "Bold" : "Gras", style: "font-bold", run: () => exec("bold") },
-    { label: en ? "Italic" : "Italique", style: "italic", run: () => exec("italic") },
-    { label: en ? "Underline" : "Souligné", style: "underline", run: () => exec("underline") },
-    { label: en ? "Quote" : "Citation", style: "", run: () => wrap("blockquote", "blockquote") },
-    { label: "Spoiler", style: "", run: () => wrap(".tg-spoiler", "span", "tg-spoiler") },
+    { label: en ? "Bold" : "Gras", Icon: Bold, run: () => exec("bold") },
+    { label: en ? "Italic" : "Italique", Icon: Italic, run: () => exec("italic") },
+    { label: en ? "Underline" : "Souligné", Icon: Underline, run: () => exec("underline") },
+    { label: en ? "Quote" : "Citation", Icon: Quote, run: () => wrap("blockquote", "blockquote") },
+    { label: "Spoiler", Icon: EyeOff, run: () => wrap(".tg-spoiler", "span", "tg-spoiler") },
   ];
   return (
     <div className="space-y-2">
@@ -75,14 +90,14 @@ export function CreativeFields({ value, onChange }: { value: Draft; onChange: (v
           <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="sr-only" disabled={busy} onChange={(e) => pick(e.target.files?.[0])} />
         </label>
       )}
-      <div role="toolbar" aria-label={en ? "Text formatting" : "Mise en forme"} className="flex flex-wrap gap-1.5">
-        {tools.map((x) => <button key={x.label} type="button" onPointerDown={(e) => e.preventDefault()} onClick={x.run} className={`pressable min-h-9 rounded-lg border border-border bg-surface px-3 text-[12px] ${x.style}`}>{x.label}</button>)}
-      </div>
       <div className="relative">
         <div ref={area} role="textbox" aria-multiline="true" aria-label={t("camp.adText")} contentEditable suppressContentEditableWarning onInput={sync}
           onPaste={(e) => { e.preventDefault(); document.execCommand("insertText", false, e.clipboardData.getData("text/plain")); }}
           className={`${inputCls} ad-html h-auto min-h-28 whitespace-pre-wrap break-words py-2`} />
         {!value.copy && <span className="pointer-events-none absolute left-3 top-2 text-[14px] text-subtle">{t("camp.adText")}</span>}
+      </div>
+      <div role="toolbar" aria-label={en ? "Text formatting" : "Mise en forme"} className="flex gap-1.5">
+        {tools.map((x) => <button key={x.label} type="button" aria-label={x.label} title={x.label} onPointerDown={(e) => e.preventDefault()} onClick={x.run} className="pressable flex min-h-11 flex-1 items-center justify-center rounded-lg border border-border bg-surface"><x.Icon className="h-4 w-4" /></button>)}
       </div>
       <p className="num text-right text-[11px] text-subtle">{value.copy.length} / {MAX} (min. {LIMITS.minAdTextLength})</p>
       <select className={inputCls} value={value.buttonLabel} onChange={(e) => onChange({ ...value, buttonLabel: e.target.value })}>{BUTTON_LABELS.map((b) => <option key={b.value} value={b.value}>{b.label}</option>)}</select>

@@ -244,8 +244,11 @@ async def lookup_channel(
         "botIsAdmin": bool(is_admin),
         "botCanPost": bool(can_post),
         "botCanDelete": bool(can_delete),
-        "suggestedCategory": await channel_category_service.suggest_from_posts(chat_id, details.get("title") or "")
-        if can_post and can_delete and existing is None else None,
+        "suggestedCategory": await channel_category_service.suggest_from_posts(
+            chat_id, details.get("title") or "", details.get("username")
+        ) if existing is None else None,
+        "suggestedLanguage": await channel_category_service.suggest_language(chat_id, details.get("username"))
+        if existing is None else None,
     }
 
 

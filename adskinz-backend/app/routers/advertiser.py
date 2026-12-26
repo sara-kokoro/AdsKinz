@@ -24,6 +24,8 @@ from sqlalchemy import func, select
 
 from app.config import settings
 from app.bot.aiogram_bot import create_invite_link
+from app.services import telegram_web
+from app.core.deps import RateLimiter
 from app.core.deps import (
     ClientIPHashDep,
     CurrentAdvertiserDep,
@@ -230,6 +232,8 @@ async def create_campaign(
     carries 1 to 6 creatives that rotate evenly; price, budget, language and
     category are shared by all of them.
     """
+    if payload.format == "interstitial":
+        raise BusinessRuleError("The interstitial format is coming soon. Choose Mixed or Channel.")
     assert payload.cpm_bid is not None  # set by the request validator
     campaign = Campaign(
         advertiser_id=advertiser.id,
@@ -470,6 +474,9 @@ async def update_creative(
             setattr(creative, attribute, value)
             if field in ("ad_text", "button_label", "brand_name"):
                 text_changed = True
+    # « imageUrl: null » envoyé explicitement retire l'image.
+    if "image_url" in payload.model_fields_set and payload.image_url is None:
+        creative.image_url = None
     if payload.is_active is not None:
         creative.is_active = payload.is_active
     if text_changed:
@@ -643,6 +650,11 @@ async def placement_invite(
         "inviteLink": post.invite_link,
         "postLink": _post_link(channel, post.telegram_message_id),
     }
+
+
+@router.get("/link-preview", dependencies=[Depends(RateLimiter("link_preview", 30, 60))], summary="Name and logo of a Telegram link")
+async def link_preview(link: str, advertiser: CurrentAdvertiserDep) -> dict:
+    return await telegram_web.link_preview(link[:200])
 
 
 # --------------------------------------------------------------------------- #

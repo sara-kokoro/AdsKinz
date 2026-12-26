@@ -23,7 +23,7 @@ export function PrivateChannel({ onClose }: { onClose: () => void }) {
   const [dialog, setDialog] = useState(true);
   const [agreed, setAgreed] = useState(false);
   const [chatId, setChatId] = useState("");
-  const [language, setLanguage] = useState("fr");
+  const [chosenLanguage, setLanguage] = useState("");
   const [picked, setPicked] = useState("");
   const [ads, setAds] = useState(1);
   const [times, setTimes] = useState(() => fitTimes([], 1));
@@ -33,6 +33,7 @@ export function PrivateChannel({ onClose }: { onClose: () => void }) {
   const list = useQuery({ queryKey: ["private-channels"], queryFn: api.privateChannels.list, refetchInterval: chatId ? false : 4000 });
   const preview = useQuery({ queryKey: ["private-channel", chatId], queryFn: () => api.privateChannels.preview(chatId), enabled: !!chatId, staleTime: 60_000, retry: false });
   const info = preview.data;
+  const language = chosenLanguage || info?.suggestedLanguage || "fr";
   const category = picked || info?.suggestedCategory || "other";
 
   const link = useApiMutation((u: TelegramUser) => api.auth.linkTelegram(u as unknown as Record<string, string | number>), {
@@ -75,7 +76,7 @@ export function PrivateChannel({ onClose }: { onClose: () => void }) {
         <a className={`${btnPrimary} w-full`} href={ADD_BOT_URL} target="_blank" rel="noopener noreferrer"><Plus className="h-4 w-4" />{t("priv.addBot")}</a>
         {list.data.items.length === 0 && <p className="flex items-center gap-2 text-[12px] text-subtle"><Loader2 className="h-4 w-4 animate-spin" />{t("priv.waiting")}</p>}
         {list.data.items.map((c) => (
-          <button key={c.chatId} onClick={() => { setChatId(c.chatId); setPicked(""); }} className={`w-full rounded-xl border p-3 text-left text-[14px] font-semibold ${chatId === c.chatId ? "border-primary bg-primary/10" : "border-border"}`}>{c.title}</button>
+          <button key={c.chatId} onClick={() => { setChatId(c.chatId); setPicked(""); setLanguage(""); }} className={`w-full rounded-xl border p-3 text-left text-[14px] font-semibold ${chatId === c.chatId ? "border-primary bg-primary/10" : "border-border"}`}>{c.title}</button>
         ))}
       </div>
 

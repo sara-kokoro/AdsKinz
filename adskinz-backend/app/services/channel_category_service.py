@@ -20,7 +20,8 @@ import logging
 import re
 import time
 
-from app.core.enums import CHANNEL_CATEGORIES
+from app.core.enums import AD_LANGUAGES, CHANNEL_CATEGORIES
+from app.services import telegram_web
 from app.services import openrouter_service
 
 logger = logging.getLogger(__name__)
@@ -111,33 +112,98 @@ async def detect_category(name: str, description: str | None = None) -> tuple[st
     return None, "none"
 
 
+_posts: dict[int, tuple[float, list[str]]] = {}
 _suggestions: dict[int, tuple[float, str | None]] = {}
+_languages: dict[int, tuple[float, str | None]] = {}
 
 
-async def suggest_from_posts(chat_id: int, name: str) -> str | None:
-    """Estime la catégorie à partir des 20 derniers posts. Rien n'est enregistré."""
-    cached = _suggestions.get(chat_id)
+async def recent_posts(chat_id: int, username: str | None = None) -> list[str]:
+    """20 derniers posts : page publique, sinon lecture par le bot (canal privé)."""
+    cached = _posts.get(chat_id)
     if cached and time.monotonic() - cached[0] < 600:
         return cached[1]
     from app.bot.aiogram_bot import latest_message_id
     from app.mtproto.client import start_bot_client
 
-    texts: list[str] = []
-    try:
-        client = await start_bot_client()
-        last_id = await latest_message_id(chat_id) if client else None
-        if last_id:
-            ids = list(range(max(1, last_id - 40), last_id))
-            messages = await client.get_messages(chat_id, message_ids=ids) if ids else []
-            for message in reversed(messages):
-                text = getattr(message, "text", None) or getattr(message, "caption", None)
-                if text:
-                    texts.append(str(text)[:300])
-                if len(texts) == 20:
-                    break
-    except Exception as exc:  # noqa: BLE001 - la suggestion reste facultative
-        logger.warning("category.posts_failed chat=%s error=%s", chat_id, exc)
+    texts: list[str] = await telegram_web.public_posts(username) if username else []
+    if not texts:
+        try:
+            client = await start_bot_client()
+            last_id = await latest_message_id(chat_id) if client else None
+            if last_id:
+                ids = list(range(max(1, last_id - 40), last_id))
+                messages = await client.get_messages(chat_id, message_ids=ids) if ids else []
+                for message in reversed(messages):
+                    text = getattr(message, "text", None) or getattr(message, "caption", None)
+                    if text:
+                        texts.append(str(text)[:300])
+                    if len(texts) == 20:
+                        break
+        except Exception as exc:  # noqa: BLE001 - la suggestion reste facultative
+            logger.warning("category.posts_failed chat=%s error=%s", chat_id, exc)
+    _posts[chat_id] = (time.monotonic(), texts)
+    return texts
+
+
+async def suggest_from_posts(chat_id: int, name: str, username: str | None = None) -> str | None:
+    cached = _suggestions.get(chat_id)
+    if cached and time.monotonic() - cached[0] < 600:
+        return cached[1]
+    texts = await recent_posts(chat_id, username)
     picked = await ai_categorize(name, "Recent posts:\n" + "\n---\n".join(texts) if texts else None)
     picked = picked or keyword_categorize(name)
     _suggestions[chat_id] = (time.monotonic(), picked)
+    return picked
+
+
+_STOPWORDS = {
+    "fr": {"le", "la", "les", "des", "est", "pour", "une", "vous", "avec", "et"},
+    "en": {"the", "and", "is", "for", "you", "with", "this", "are", "of", "to"},
+    "es": {"el", "los", "para", "una", "con", "por", "que", "las", "del", "y"},
+    "pt": {"não", "uma", "com", "você", "os", "em", "mais", "dos", "é", "seu"},
+    "id": {"yang", "dan", "di", "untuk", "dengan", "ini", "itu", "dari", "ke", "ada"},
+    "tr": {"ve", "bir", "bu", "için", "ile", "çok", "daha", "olan", "gibi", "de"},
+}
+
+
+def _guess_language(texts: list[str]) -> str | None:
+    """Repli sans IA : alphabet, puis mots courants."""
+    body = " ".join(texts).lower()
+    letters = [c for c in body if c.isalpha()]
+    if len(letters) < 40:
+        return None
+    for code, low, high in (("ar", "\u0600", "\u06ff"), ("hi", "\u0900", "\u097f"), ("zh", "\u4e00", "\u9fff")):
+        if sum(low <= c <= high for c in letters) > len(letters) * 0.3:
+            return code
+    if sum("\u0400" <= c <= "\u04ff" for c in letters) > len(letters) * 0.3:
+        return "uk" if any(c in body for c in "їєґ") else "ru"
+    words = re.findall(r"\w+", body)
+    score = {code: sum(w in vocab for w in words) for code, vocab in _STOPWORDS.items()}
+    best = max(score, key=score.__getitem__)
+    return best if score[best] >= 3 else None
+
+
+async def suggest_language(chat_id: int, username: str | None = None) -> str | None:
+    cached = _languages.get(chat_id)
+    if cached and time.monotonic() - cached[0] < 600:
+        return cached[1]
+    texts = await recent_posts(chat_id, username)
+    allowed = [code for code in AD_LANGUAGES if code != "all"]
+    picked = None
+    if texts and openrouter_service.is_configured():
+        try:
+            reply, _ = await openrouter_service._chat(  # noqa: SLF001
+                [
+                    {"role": "system", "content": "Reply with one language code only."},
+                    {"role": "user", "content": f"Main language of these posts, among {', '.join(allowed)}:\n" + "\n---\n".join(texts)},
+                ],
+                temperature=0.0,
+                max_tokens=5,
+            )
+            code = re.sub(r"[^a-z]", "", (reply or "").lower())[:2]
+            picked = code if code in allowed else None
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("language.ai_failed error=%s", exc)
+    picked = picked or _guess_language(texts)
+    _languages[chat_id] = (time.monotonic(), picked)
     return picked

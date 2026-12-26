@@ -35,7 +35,7 @@ class Campaign(Base, UUIDPrimaryKeyMixin, TimestampMixin, UpdatedAtMixin):
     __tablename__ = "campaigns"
     __table_args__ = (
         CheckConstraint(
-            "format IN ('native_post', 'interstitial', 'pop_interstitial')",
+            "format IN ('native_post', 'interstitial', 'pop_interstitial', 'mixed')",
             name="format_valid",
         ),
         CheckConstraint(
@@ -301,6 +301,7 @@ def campaign_format_from_frontend(value: str) -> str:
         "channel": CampaignFormat.NATIVE_POST.value,
         "native_post": CampaignFormat.NATIVE_POST.value,
         "interstitial": CampaignFormat.INTERSTITIAL.value,
+        "mixed": CampaignFormat.MIXED.value,
     }.get(value, value)
 
 

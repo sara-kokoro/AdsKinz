@@ -84,7 +84,7 @@ export type Creative = {
 };
 /** Le formulaire parle "channel"/"interstitial" ; le backend tolère les deux
  * en entrée (FrontendFormat) mais peut aussi répondre native_post en sortie. */
-export type CampaignFormat = "channel" | "interstitial" | "native_post" | "pop_interstitial";
+export type CampaignFormat = "channel" | "mixed" | "interstitial" | "native_post" | "pop_interstitial";
 export type CampaignStatus = "active" | "paused" | "paused_insufficient_balance" | "stopped" | "pending_review" | "rejected";
 export type Campaign = {
   id: string;
@@ -191,6 +191,7 @@ export type ChannelLookup =
       botCanPost: boolean;
       botCanDelete: boolean;
       suggestedCategory: string | null;
+      suggestedLanguage: string | null;
     };
 export type MiniApp = {
   id: string;

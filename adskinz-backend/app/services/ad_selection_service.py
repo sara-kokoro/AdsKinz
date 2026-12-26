@@ -206,7 +206,7 @@ async def select_for_mini_app(
     candidates = (
         (
             await session.execute(
-                _eligible_query(formats=[internal_format], lang=lang, category=category)
+                _eligible_query(formats=[internal_format, CampaignFormat.MIXED.value], lang=lang, category=category)
             )
         )
         .scalars()
@@ -268,7 +268,7 @@ async def select_for_channel(
         (
             await session.execute(
                 _eligible_query(
-                    formats=[CampaignFormat.NATIVE_POST.value],
+                    formats=[CampaignFormat.NATIVE_POST.value, CampaignFormat.MIXED.value],
                     lang=channel.declared_language,
                     category=channel.category,
                 )

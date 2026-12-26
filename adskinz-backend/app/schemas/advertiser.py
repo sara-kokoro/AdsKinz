@@ -22,7 +22,7 @@ from app.schemas.common import APIModel, RequestModel
 AD_TEXT_MAX_LENGTH = 900
 
 # "teaser" and "pop" are retired: a campaign is a channel post or an interstitial.
-FrontendFormat = Literal["channel", "interstitial"]
+FrontendFormat = Literal["channel", "interstitial", "mixed"]
 FrontendStatus = Literal[
     "pending_review", "active", "paused", "paused_balance", "stopped", "rejected"
 ]
@@ -67,7 +67,8 @@ def _decimal_from_number(value: object) -> object:
 # --------------------------------------------------------------------------- #
 def _cpm_bounds(fmt: str) -> tuple[Decimal, Decimal, Decimal]:
     """(floor, default, ceiling) of the CPM for a campaign format."""
-    if fmt == "interstitial":
+    # Mixte : le plancher interstitiel, pour ne pas sous-payer les mini apps.
+    if fmt in ("interstitial", "mixed"):
         return (
             settings.MIN_CPM_BID_INTERSTITIAL,
             settings.DEFAULT_CPM_BID_INTERSTITIAL,
