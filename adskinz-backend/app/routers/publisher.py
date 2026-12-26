@@ -1048,6 +1048,11 @@ async def create_withdrawal(
         if payload.country in FCFA_COUNTRIES:
             fcfa = int(payload.amount * settings.FCFA_PER_USDT_WITHDRAW)
             memo += f" · {fcfa:,} FCFA".replace(",", " ")
+        else:
+            currency = {"GH": "GHS", "KE": "KES", "GN": "GNF", "CD": "CDF"}.get(payload.country)
+            if currency:
+                local = int(payload.amount * settings.LOCAL_WITHDRAW_RATES[currency])
+                memo += f" · {local:,} {currency}".replace(",", " ")
     elif payload.network == "paypal":
         label, memo = "PayPal", None
     else:

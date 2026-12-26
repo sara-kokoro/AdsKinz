@@ -338,3 +338,6 @@ class MomoOrder(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     token: Mapped[str] = mapped_column(String(100), nullable=False, unique=True)
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="pending", server_default="pending")
     processed: Mapped[bool] = mapped_column(default=False, server_default="false", nullable=False)
+    total_fcfa: Mapped[int | None] = mapped_column(Integer)  # montant payé, frais inclus
+    currency: Mapped[str] = mapped_column(String(3), nullable=False, default="XOF", server_default="XOF")
+    local_total: Mapped[int | None] = mapped_column(Integer)

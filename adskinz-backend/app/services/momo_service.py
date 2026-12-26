@@ -9,7 +9,7 @@ from __future__ import annotations
 import logging
 import uuid
 from datetime import UTC, datetime, timedelta
-from decimal import ROUND_DOWN, Decimal
+from decimal import ROUND_DOWN, ROUND_UP, Decimal
 
 import httpx
 from sqlalchemy import select
@@ -48,6 +48,9 @@ COUNTRIES: dict[str, list[str]] = {
 }
 
 
+LOCAL_CURRENCIES = {"GH": "GHS", "KE": "KES", "GN": "GNF", "CD": "CDF"}
+
+
 async def create_order(
     advertiser_id: uuid.UUID, *, amount_fcfa: int, country: str, operator: str, phone: str, name: str
 ) -> dict:
@@ -55,16 +58,24 @@ async def create_order(
         raise ConfigurationError("Mobile Money deposits are not configured.")
     if operator not in COUNTRIES.get(country, []):
         raise ValidationError("Unsupported country or operator.")
+    # « amount » est saisi dans la monnaie du pays ; MoneyFusion est appelé en FCFA.
+    amount = amount_fcfa
+    currency = LOCAL_CURRENCIES.get(country, "XOF")
+    rate = Decimal(
+        settings.FCFA_PER_USDT_DEPOSIT if currency == "XOF" else settings.LOCAL_DEPOSIT_RATES[currency]
+    )
+    amount_usd = (Decimal(amount) / rate).quantize(Decimal("0.01"), ROUND_DOWN)
+    amount_fcfa = amount if currency == "XOF" else int(amount_usd * settings.FCFA_PER_USDT_DEPOSIT)
     if not settings.MOMO_MIN_DEPOSIT_FCFA <= amount_fcfa <= settings.MOMO_MAX_DEPOSIT_FCFA:
-        raise ValidationError(
-            f"Amount must be between {settings.MOMO_MIN_DEPOSIT_FCFA} and {settings.MOMO_MAX_DEPOSIT_FCFA} FCFA."
-        )
+        raise ValidationError("Amount out of the allowed range (minimum 1 $).")
+    factor = 1 + settings.MOMO_DEPOSIT_FEE_RATE
+    total_fcfa = int((amount_fcfa * factor).to_integral_value(ROUND_UP))
+    local_total = int((amount * factor).to_integral_value(ROUND_UP))
     order_id = uuid.uuid4()
-    amount_usd = (Decimal(amount_fcfa) / settings.FCFA_PER_USDT_DEPOSIT).quantize(Decimal("0.01"), ROUND_DOWN)
     public = settings.PUBLIC_BASE_URL.rstrip("/")
     payload = {
-        "totalPrice": amount_fcfa,
-        "article": [{"Recharge AdsKinz": amount_fcfa}],
+        "totalPrice": total_fcfa,
+        "article": [{"Recharge AdsKinz": total_fcfa}],
         "personal_Info": [{"orderId": str(order_id), "country": country, "operator": operator}],
         "numeroSend": phone,
         "nomclient": name,
@@ -91,6 +102,7 @@ async def create_order(
             MomoOrder(
                 id=order_id, advertiser_id=advertiser_id, amount_fcfa=amount_fcfa,
                 amount_usd=amount_usd, country=country, operator=operator, phone=phone, token=token,
+                total_fcfa=total_fcfa, currency=currency, local_total=local_total,
             )
         )
     return {"payment_url": url}
@@ -111,8 +123,13 @@ async def process_order(order_id: uuid.UUID) -> bool:
         order.status = str(data.get("statut") or "pending")[:16]
         if order.status != "paid":
             return False
-        if Decimal(str(data.get("Montant") or 0)) < order.amount_fcfa:
-            logger.error("momo.amount_mismatch order=%s paid=%s", order.id, data.get("Montant"))
+        # MoneyFusion peut renvoyer le montant NET de ses frais (ex. 601 pour 620).
+        # Le prix est fixé par notre serveur, le payeur ne peut pas le modifier.
+        expected = order.total_fcfa or order.amount_fcfa
+        paid = Decimal(str(data.get("Montant") or 0))
+        fees = Decimal(str(data.get("frais") or 0))
+        if paid + fees < expected and paid < expected * Decimal("0.95"):
+            logger.error("momo.amount_mismatch order=%s paid=%s fees=%s", order.id, paid, fees)
             return False
         advertiser = await session.get(Advertiser, order.advertiser_id, with_for_update=True)
         if advertiser is None:
@@ -155,7 +172,7 @@ async def process_pending(advertiser_id: uuid.UUID | None = None) -> int:
     """Rattrape les webhooks manqués (3 derniers jours)."""
     stmt = select(MomoOrder.id).where(
         MomoOrder.processed.is_(False),
-        MomoOrder.status.not_in(["failure", "no paid"]),
+        MomoOrder.status != "failure",
         MomoOrder.created_at >= datetime.now(UTC) - timedelta(days=3),
     )
     if advertiser_id is not None:
@@ -169,3 +186,19 @@ async def process_pending(advertiser_id: uuid.UUID | None = None) -> int:
         except Exception:  # noqa: BLE001
             logger.exception("momo.process_failed order=%s", order_id)
     return credited
+
+
+def view(order: MomoOrder) -> dict:
+    if order.processed:
+        state = "credited"
+    elif order.status == "failure" or order.created_at < datetime.now(UTC) - timedelta(days=3):
+        state = "cancelled"
+    else:
+        state = "pending"
+    return {
+        "id": str(order.id), "kind": "momo", "status": state, "network": "momo",
+        "operator": order.operator, "country": order.country, "phone": order.phone,
+        "amountUsd": float(order.amount_usd), "currency": order.currency,
+        "localTotal": order.local_total or order.amount_fcfa,
+        "createdAt": order.created_at.isoformat(), "confirmations": None, "required": None, "txHash": None,
+    }

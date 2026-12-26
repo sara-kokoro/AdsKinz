@@ -7,11 +7,12 @@ import { toast } from "sonner";
 import { q } from "@/hooks/use-api";
 import { api } from "@/lib/api/endpoints";
 import { t, useT } from "@/i18n";
-import { PageHeader, inputCls } from "@/components/app/PageHeader";
+import { PageHeader, inputCls , Section } from "@/components/app/PageHeader";
 import { Q, card } from "@/components/app/Q";
 import { CRYPTO_NETWORKS } from "@/lib/constants";
+import { DepositList } from "@/components/app/DepositList";
 import { CountrySelect } from "@/components/app/CountrySelect";
-import { PAYIN_COUNTRIES, operatorLogo } from "@/lib/payins";
+import { PAYIN_COUNTRIES, currencyLabel, currencyOf, operatorLogo } from "@/lib/payins";
 import type { Country } from "@/lib/payouts";
 
 export const Route = createFileRoute("/app/wallet/recharger")({ component: TopUp });
@@ -57,6 +58,7 @@ function TopUp() {
           {method === "crypto" ? <Crypto /> : <MobileMoney fr={fr} />}
         </>
       )}
+      <Section title={fr ? "Mes dépôts" : "My deposits"}><DepositList limit={5} /></Section>
     </div>
   );
 }
@@ -68,11 +70,16 @@ function MobileMoney({ fr }: { fr: boolean }) {
   const [name, setName] = useState("");
   const [amount, setAmount] = useState("");
   const [busy, setBusy] = useState(false);
-  const wallet = useQuery({ queryKey: ["wallet-rates"], queryFn: api.wallet.get });
-  const rate = Number(wallet.data?.rates?.depositFcfaPerUsdt ?? 0);
+  const rates = useQuery({ queryKey: ["momo-rates"], queryFn: api.wallet.momoRates });
+  const currency = currencyOf(country?.code ?? "");
+  const unit = currencyLabel(currency);
+  const rate = rates.data?.deposit[currency] ?? 0;
+  const feeRate = rates.data?.feeRate ?? 0.03;
   const value = Number(amount);
   const number = phone.replace(/[\s().-]/g, "");
-  const ready = !!country && !!operator && /^\d{7,12}$/.test(number) && name.trim().length >= 2 && Number.isInteger(value) && value >= 620;
+  const ready = !!country && !!operator && /^\d{7,12}$/.test(number) && name.trim().length >= 2 && Number.isInteger(value) && rate > 0 && value >= rate;
+  // Arrondi à 6 décimales avant ceil, comme le calcul exact du serveur.
+  const total = Math.ceil(Number((value * (1 + feeRate)).toFixed(6)));
   const fail = (e: unknown) => toast.error(e instanceof Error ? e.message : fr ? "Paiement indisponible." : "Payment unavailable.");
   const check = useCallback(async (silent: boolean) => {
     try {
@@ -110,8 +117,15 @@ function MobileMoney({ fr }: { fr: boolean }) {
       )}
       <input className={inputCls} inputMode="tel" aria-label="Phone" placeholder={country ? `${fr ? "Numéro sans" : "Number without"} +${country.dial}` : fr ? "Numéro de téléphone" : "Phone number"} value={phone} onChange={(e) => setPhone(e.target.value)} />
       <input className={inputCls} aria-label="Name" placeholder={fr ? "Nom du titulaire" : "Account holder name"} value={name} onChange={(e) => setName(e.target.value)} />
-      <input className={inputCls} inputMode="numeric" aria-label="FCFA" placeholder={fr ? "Montant en FCFA (min. 620)" : "Amount in FCFA (min. 620)"} value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, ""))} />
-      {rate > 0 && value > 0 && <p className="text-[13px]">{fr ? "Tu recevras" : "You will receive"} <b>{(Math.floor((value / rate) * 100) / 100).toFixed(2)} $</b></p>}
+      <input className={inputCls} inputMode="numeric" aria-label={unit} placeholder={`${fr ? "Montant en" : "Amount in"} ${unit}${rate ? ` (min. ${rate})` : ""}`} value={amount} onChange={(e) => setAmount(e.target.value.replace(/\D/g, ""))} />
+      {rate > 0 && value > 0 && (
+        <div className="space-y-1 rounded-xl bg-background p-3 text-[13px]">
+          <p className="flex justify-between"><span>{fr ? "Frais (3 %)" : "Fee (3%)"}</span><b>{(total - value).toLocaleString("fr-FR")} {unit}</b></p>
+          <p className="flex justify-between"><span>{fr ? "Total à payer" : "Total to pay"}</span><b>{total.toLocaleString("fr-FR")} {unit}</b></p>
+          <p className="flex justify-between"><span>{fr ? "Tu recevras" : "You will receive"}</span><b>{(Math.floor((value / rate) * 100) / 100).toFixed(2)} $</b></p>
+          {currency !== "XOF" && <p className="text-[11px] text-subtle">{fr ? "La page de paiement peut afficher l’équivalent en FCFA." : "The payment page may show the FCFA equivalent."}</p>}
+        </div>
+      )}
       <button disabled={!ready || busy} onClick={pay} className="pressable w-full rounded-xl bg-primary px-3 py-3 font-semibold text-primary-foreground disabled:opacity-50">{busy ? "..." : fr ? "Payer" : "Pay"}</button>
       <button onClick={() => void check(false)} className="pressable w-full rounded-xl bg-background px-3 py-2 text-[13px]">{fr ? "J’ai payé, vérifier" : "I paid, check now"}</button>
     </div>

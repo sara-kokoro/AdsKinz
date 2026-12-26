@@ -28,3 +28,7 @@ export const operatorLogo = (name: string): string | null => {
   const key = ["orange", "moov", "mtn", "wave", "amana", "telecel", "m-pesa"].find((k) => name.toLowerCase().startsWith(k));
   return key ? `/afriq/${key.replace("-", "")}.png` : null;
 };
+
+export const currencyOf = (country: string): string =>
+  ({ GH: "GHS", KE: "KES", GN: "GNF", CD: "CDF" })[country] ?? "XOF";
+export const currencyLabel = (c: string) => (c === "XOF" ? "FCFA" : c);

@@ -15,6 +15,13 @@ import type {
 export type Placement = { placementId: string; channelName: string; isPrivate: boolean; live: boolean; postLink: string | null; postedAt: string };
 type PrivatePreview = { title: string; subscribers: number | null; minSubscribers: number; botReady: boolean; photo: string | null; suggestedCategory: string | null };
 
+export type DepositEntry = {
+  id: string; kind: "momo" | "crypto"; status: "pending" | "credited" | "cancelled"; network: string;
+  operator: string | null; country: string | null; phone: string | null; amountUsd: number;
+  currency: string | null; localTotal: number | null; createdAt: string;
+  confirmations: number | null; required: number | null; txHash: string | null;
+};
+
 const cleanHandle = (h: string | null) => (h ? h.replace(/^@+/, "") : null);
 
 function toUser(r: RawUserProfile): User {
@@ -139,6 +146,9 @@ export const api = {
     momoCheckout: (b: { amount: number; country: string; operator: string; phone: string; name: string }) =>
       apiFetch<{ payment_url: string }>("/billing/momo-order", { method: "POST", json: b, timeoutMs: 45000 }),
     momoCheck: () => apiFetch<{ credited: number }>("/billing/momo-check", { method: "POST" }),
+    momoRates: () => apiFetch<{ feeRate: number; deposit: Record<string, number>; withdraw: Record<string, number> }>("/billing/momo-rates"),
+    depositHistory: () => apiFetch<{ items: DepositEntry[] }>("/billing/deposit-history"),
+    momoRefresh: (id: string) => apiFetch<DepositEntry>(`/billing/momo-orders/${id}/refresh`, { method: "POST" }),
     paymentoCheck: () => apiFetch<{ credited: number }>("/billing/paymento-check", { method: "POST" }),
     // Retraits : USDT sur TON ("UQ…") ou BEP20 / BNB Smart Chain ("0x…").
     withdraw: (b: { amount: number; address: string; network: "ton" | "bnb" | "mobile" | "paypal"; memo?: string; country?: string; operator?: string; holder?: string }) =>

@@ -6,6 +6,8 @@
 
 from __future__ import annotations
 
+import logging
+import uuid
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, Query, Request
@@ -21,7 +23,7 @@ from app.core.deps import (
     SessionDep,
     verify_deposit_rate_limit,
 )
-from app.core.errors import AuthenticationError
+from app.core.errors import AuthenticationError, NotFoundError
 from app.models.accounts import LedgerEntry
 from app.models.finance import Deposit
 from app.schemas.billing import (
@@ -35,14 +37,18 @@ from app.schemas.billing import (
 )
 from app.services import billing_service, paymento_service, toncenter_service, wallet_service
 from app.services import momo_service
+from app.jobs.deposits import _required_confirmations
+from app.models.finance import MomoOrder
 from app.jobs.deposits import ton_webhook_trigger, verify_deposit_address
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/billing", tags=["billing"])
 
 paymento_rate_limit = RateLimiter("paymento_order", 5, 60)
 
 
 momo_rate_limit = RateLimiter("momo_order", 5, 60)
+momo_refresh_rate_limit = RateLimiter("momo_refresh", 30, 60)
 
 
 class MomoOrderRequest(BaseModel):
@@ -158,6 +164,57 @@ async def momo_order(payload: MomoOrderRequest, advertiser: CurrentAdvertiserDep
 @router.post("/momo-check", dependencies=[Depends(verify_deposit_rate_limit)])
 async def momo_check(advertiser: CurrentAdvertiserDep) -> dict:
     return {"credited": await momo_service.process_pending(advertiser.id)}
+
+
+@router.get("/momo-rates")
+async def momo_rates() -> dict:
+    return {
+        "feeRate": float(settings.MOMO_DEPOSIT_FEE_RATE),
+        "deposit": {"XOF": settings.FCFA_PER_USDT_DEPOSIT, **settings.LOCAL_DEPOSIT_RATES},
+        "withdraw": {"XOF": settings.FCFA_PER_USDT_WITHDRAW, **settings.LOCAL_WITHDRAW_RATES},
+    }
+
+
+@router.get("/deposit-history")
+async def deposit_history(advertiser: CurrentAdvertiserDep, session: SessionDep) -> dict:
+    orders = (
+        await session.execute(
+            select(MomoOrder).where(MomoOrder.advertiser_id == advertiser.id)
+            .order_by(MomoOrder.created_at.desc()).limit(30)
+        )
+    ).scalars().all()
+    deposits = (
+        await session.execute(
+            select(Deposit).where(Deposit.advertiser_id == advertiser.id, Deposit.network != "momo")
+            .order_by(Deposit.created_at.desc()).limit(30)
+        )
+    ).scalars().unique().all()
+    items = [momo_service.view(order) for order in orders]
+    for d in deposits:
+        state = "credited" if d.credited else "cancelled" if d.status == "failed" else "pending"
+        items.append({
+            "id": str(d.id), "kind": "crypto", "status": state, "network": d.network,
+            "operator": None, "country": None, "phone": None,
+            "amountUsd": float(d.amount_usd or 0), "currency": None, "localTotal": None,
+            "createdAt": d.created_at.isoformat(), "confirmations": d.confirmations,
+            "required": _required_confirmations(d.network), "txHash": d.tx_hash,
+        })
+    items.sort(key=lambda item: item["createdAt"], reverse=True)
+    return {"items": items[:40]}
+
+
+@router.post("/momo-orders/{order_id}/refresh", dependencies=[Depends(momo_refresh_rate_limit)])
+async def momo_refresh(order_id: uuid.UUID, advertiser: CurrentAdvertiserDep, session: SessionDep) -> dict:
+    order = await session.get(MomoOrder, order_id)
+    if order is None or order.advertiser_id != advertiser.id:
+        raise NotFoundError("Payment not found.")
+    if not order.processed:
+        try:
+            await momo_service.process_order(order_id)
+        except Exception:  # noqa: BLE001 - MoneyFusion indisponible : on réessaiera
+            logger.warning("momo.refresh_failed order=%s", order_id, exc_info=True)
+        await session.refresh(order)
+    return momo_service.view(order)
 
 
 @router.post("/momo-webhook", include_in_schema=False)

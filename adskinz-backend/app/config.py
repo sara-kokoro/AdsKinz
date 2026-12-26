@@ -272,6 +272,10 @@ class Settings(BaseSettings):
     MONEYFUSION_PAYIN_URL: str = "https://pay.moneyfusion.net/Adskinz/b65280b02d9e160d/pay/"
     MOMO_MIN_DEPOSIT_FCFA: int = 620
     MOMO_MAX_DEPOSIT_FCFA: int = 1_000_000
+    MOMO_DEPOSIT_FEE_RATE: Decimal = Decimal("0.03")  # ajoutés au montant payé
+    # Monnaie locale pour 1 $ (hors FCFA). À ajuster selon les taux du marché.
+    LOCAL_DEPOSIT_RATES: dict[str, int] = {"GHS": 13, "KES": 141, "GNF": 9600, "CDF": 2500}
+    LOCAL_WITHDRAW_RATES: dict[str, int] = {"GHS": 11, "KES": 116, "GNF": 7900, "CDF": 2050}
 
     # --- Wallet: FCFA conversion (Exchange step) ---
     FCFA_PER_USDT_DEPOSIT: int = 620  # Mobile Money deposits are credited at this rate
