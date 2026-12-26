@@ -456,6 +456,8 @@ class RecentPlacementItem(APIModel):
     """One channel this campaign's ad was recently posted into."""
 
     channelName: str
+    channelLogo: str | None = None
+    views: int = 0
     placementId: str
     isPrivate: bool = False
     live: bool = False
@@ -466,3 +468,6 @@ class RecentPlacementItem(APIModel):
 
 class RecentPlacementsResponse(APIModel):
     items: list[RecentPlacementItem]
+    total: int = 0
+    page: int = 1
+    pageSize: int = 10

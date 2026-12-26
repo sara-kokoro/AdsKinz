@@ -844,6 +844,14 @@
     "exchangeSoon": "L'échange sera bientôt disponible."
   },
   "priv": {
+    "online": "En ligne",
+    "seeChannel": "Voir le canal",
+    "views": "Vues : {n}",
+    "total": "Publications : {n}",
+    "next": "Suivant",
+    "prev": "Précédent",
+    "pageOf": "Page {page} sur {pages}",
+    "whereHint": "Les canaux, leurs liens et ta pub",
     "mine": "Mon canal est privé",
     "linkTitle": "Lie ton compte Telegram",
     "linkWhy": "C’est uniquement pour vérifier que ce canal privé t’appartient bien. AdsKinz ne lit pas tes messages personnels.",

@@ -12,7 +12,7 @@ import type {
 // GET/PATCH /auth/me répond en snake_case (comme tout endpoint auth/billing) :
 // cette fonction est le seul endroit qui connaît cette forme brute.
 // Le backend stocke déjà le « @ » devant le pseudo : on l'enlève, l'affichage le remet.
-export type Placement = { placementId: string; channelName: string; channelLink: string | null; isPrivate: boolean; live: boolean; postLink: string | null; postedAt: string };
+export type Placement = { placementId: string; channelName: string; channelLogo?: string | null; views?: number; channelLink: string | null; isPrivate: boolean; live: boolean; postLink: string | null; postedAt: string };
 type PrivatePreview = { title: string; subscribers: number | null; minSubscribers: number; botReady: boolean; photo: string | null; suggestedCategory: string | null; suggestedLanguage: string | null };
 
 export type DepositEntry = {
@@ -155,7 +155,8 @@ export const api = {
       apiFetch<WithdrawalList["items"][number]>("/publisher/withdrawals", { method: "POST", json: b }),
   },
   campaigns: {
-    placements: (id: string) => apiFetch<{ items: Placement[] }>(`/advertiser/campaigns/${id}/recent-placements`),
+    placements: (id: string, page = 1) =>
+      apiFetch<{ items: Placement[]; total: number; page: number; pageSize: number }>(`/advertiser/campaigns/${id}/recent-placements?page=${page}`),
     invite: (id: string, placementId: string) =>
       apiFetch<{ inviteLink: string; postLink: string | null }>(`/advertiser/campaigns/${id}/placements/${placementId}/invite`, { method: "POST" }),
     list: () => apiFetch<CampaignList>("/advertiser/campaigns"),

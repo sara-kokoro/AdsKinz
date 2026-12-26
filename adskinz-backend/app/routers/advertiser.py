@@ -19,7 +19,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
-from fastapi import APIRouter, BackgroundTasks, Depends, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, status
 from sqlalchemy import func, select
 
 from app.config import settings
@@ -567,14 +567,15 @@ async def campaign_translations(
 @router.get(
     "/campaigns/{campaign_id}/recent-placements",
     response_model=RecentPlacementsResponse,
-    summary="Last 10 channels this campaign's ad was posted into",
+    summary="Channels this campaign's ad was posted into, 10 per page",
 )
 async def campaign_recent_placements(
     campaign_id: uuid.UUID,
     advertiser: CurrentAdvertiserDep,
     session: SessionDep,
+    page: int = Query(1, ge=1, le=10_000),
 ) -> RecentPlacementsResponse:
-    """Most recent 10 native posts of this campaign, one row per post.
+    """Native posts of this campaign, newest first, one row per post, 10 per page.
 
     Includes posts that have since been auto-deleted (24h lifetime) — the
     advertiser still gets to see where their ad ran, only the live "open
@@ -582,26 +583,31 @@ async def campaign_recent_placements(
     """
     campaign = await _owned_campaign(session, advertiser.id, campaign_id)
 
-    rows = (
-        (
-            await session.execute(
-                select(ScheduledPost, Channel)
-                .join(Channel, Channel.id == ScheduledPost.channel_id)
-                .where(
-                    ScheduledPost.campaign_id == campaign.id,
-                    ScheduledPost.posted_at.is_not(None),
-                )
-                .order_by(ScheduledPost.posted_at.desc())
-                .limit(10)
-            )
-        )
-        .all()
+    page_size = 10
+    published = (
+        ScheduledPost.campaign_id == campaign.id,
+        ScheduledPost.posted_at.is_not(None),
     )
+    total = (
+        await session.execute(select(func.count()).select_from(ScheduledPost).where(*published))
+    ).scalar_one()
+    rows = (
+        await session.execute(
+            select(ScheduledPost, Channel)
+            .join(Channel, Channel.id == ScheduledPost.channel_id)
+            .where(*published)
+            .order_by(ScheduledPost.posted_at.desc(), ScheduledPost.id.desc())
+            .offset((page - 1) * page_size)
+            .limit(page_size)
+        )
+    ).unique().all()
 
     return RecentPlacementsResponse(
         items=[
             RecentPlacementItem(
                 channelName=channel.name,
+                channelLogo=channel.logo_url or None,
+                views=post.last_view_count or 0,
                 placementId=str(post.id),
                 isPrivate=channel.is_private,
                 live=not post.deleted,
@@ -611,6 +617,9 @@ async def campaign_recent_placements(
             )
             for post, channel in rows
         ],
+        total=total,
+        page=page,
+        pageSize=page_size,
     )
 
 

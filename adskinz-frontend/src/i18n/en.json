@@ -844,6 +844,14 @@
     "exchangeSoon": "Exchange is coming soon."
   },
   "priv": {
+    "online": "Live",
+    "seeChannel": "Open channel",
+    "views": "Views: {n}",
+    "total": "Posts: {n}",
+    "next": "Next",
+    "prev": "Previous",
+    "pageOf": "Page {page} of {pages}",
+    "whereHint": "Channels, their links and your ad",
     "mine": "My channel is private",
     "linkTitle": "Link your Telegram account",
     "linkWhy": "This is only to check that this private channel really is yours. AdsKinz does not read your personal messages.",

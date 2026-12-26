@@ -23,6 +23,7 @@ import { Route as LegalPrivacyRouteImport } from './routes/legal.privacy'
 import { Route as LegalTermsRouteImport } from './routes/legal.terms'
 import { Route as AppCampagneIndexRouteImport } from './routes/app.campagne.index'
 import { Route as AppCampagneIdRouteImport } from './routes/app.campagne.$id'
+import { Route as AppCampagneIdDiffusionsRouteImport } from './routes/app.campagne.$id_.diffusions'
 import { Route as AppCampagneNouvelleRouteImport } from './routes/app.campagne.nouvelle'
 import { Route as AppGereIndexRouteImport } from './routes/app.gere.index'
 import { Route as AppProfilIndexRouteImport } from './routes/app.profil.index'
@@ -107,6 +108,11 @@ const AppCampagneIndexRoute = AppCampagneIndexRouteImport.update({
 const AppCampagneIdRoute = AppCampagneIdRouteImport.update({
   id: '/campagne/$id',
   path: '/campagne/$id',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppCampagneIdDiffusionsRoute = AppCampagneIdDiffusionsRouteImport.update({
+  id: '/campagne/$id_/diffusions',
+  path: '/campagne/$id/diffusions',
   getParentRoute: () => AppRoute,
 } as any)
 const AppCampagneNouvelleRoute = AppCampagneNouvelleRouteImport.update({
@@ -199,6 +205,7 @@ export interface FileRoutesByFullPath {
   '/legal/terms': typeof LegalTermsRoute
   '/app/': typeof AppIndexRoute
   '/app/campagne/$id': typeof AppCampagneIdRoute
+  '/app/campagne/$id/diffusions': typeof AppCampagneIdDiffusionsRoute
   '/app/campagne/nouvelle': typeof AppCampagneNouvelleRoute
   '/app/profil/parametres': typeof AppProfilParametresRoute
   '/app/profil/parrainage': typeof AppProfilParrainageRoute
@@ -228,6 +235,7 @@ export interface FileRoutesByTo {
   '/legal/terms': typeof LegalTermsRoute
   '/app': typeof AppIndexRoute
   '/app/campagne/$id': typeof AppCampagneIdRoute
+  '/app/campagne/$id/diffusions': typeof AppCampagneIdDiffusionsRoute
   '/app/campagne/nouvelle': typeof AppCampagneNouvelleRoute
   '/app/profil/parametres': typeof AppProfilParametresRoute
   '/app/profil/parrainage': typeof AppProfilParrainageRoute
@@ -260,6 +268,7 @@ export interface FileRoutesById {
   '/legal/terms': typeof LegalTermsRoute
   '/app/': typeof AppIndexRoute
   '/app/campagne/$id': typeof AppCampagneIdRoute
+  '/app/campagne/$id_/diffusions': typeof AppCampagneIdDiffusionsRoute
   '/app/campagne/nouvelle': typeof AppCampagneNouvelleRoute
   '/app/profil/parametres': typeof AppProfilParametresRoute
   '/app/profil/parrainage': typeof AppProfilParrainageRoute
@@ -293,6 +302,7 @@ export interface FileRouteTypes {
     | '/legal/terms'
     | '/app/'
     | '/app/campagne/$id'
+    | '/app/campagne/$id/diffusions'
     | '/app/campagne/nouvelle'
     | '/app/profil/parametres'
     | '/app/profil/parrainage'
@@ -322,6 +332,7 @@ export interface FileRouteTypes {
     | '/legal/terms'
     | '/app'
     | '/app/campagne/$id'
+    | '/app/campagne/$id/diffusions'
     | '/app/campagne/nouvelle'
     | '/app/profil/parametres'
     | '/app/profil/parrainage'
@@ -353,6 +364,7 @@ export interface FileRouteTypes {
     | '/legal/terms'
     | '/app/'
     | '/app/campagne/$id'
+    | '/app/campagne/$id_/diffusions'
     | '/app/campagne/nouvelle'
     | '/app/profil/parametres'
     | '/app/profil/parrainage'
@@ -480,6 +492,13 @@ declare module '@tanstack/react-router' {
       path: '/campagne/$id'
       fullPath: '/app/campagne/$id'
       preLoaderRoute: typeof AppCampagneIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/campagne/$id_/diffusions': {
+      id: '/app/campagne/$id_/diffusions'
+      path: '/campagne/$id/diffusions'
+      fullPath: '/app/campagne/$id/diffusions'
+      preLoaderRoute: typeof AppCampagneIdDiffusionsRouteImport
       parentRoute: typeof AppRoute
     }
     '/app/campagne/nouvelle': {
@@ -616,6 +635,7 @@ interface AppRouteChildren {
   AppProfilRoute: typeof AppProfilRouteWithChildren
   AppIndexRoute: typeof AppIndexRoute
   AppCampagneIdRoute: typeof AppCampagneIdRoute
+  AppCampagneIdDiffusionsRoute: typeof AppCampagneIdDiffusionsRoute
   AppCampagneNouvelleRoute: typeof AppCampagneNouvelleRoute
   AppWalletHistoriqueRoute: typeof AppWalletHistoriqueRoute
   AppWalletRechargerRoute: typeof AppWalletRechargerRoute
@@ -635,6 +655,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppProfilRoute: AppProfilRouteWithChildren,
   AppIndexRoute: AppIndexRoute,
   AppCampagneIdRoute: AppCampagneIdRoute,
+  AppCampagneIdDiffusionsRoute: AppCampagneIdDiffusionsRoute,
   AppCampagneNouvelleRoute: AppCampagneNouvelleRoute,
   AppWalletHistoriqueRoute: AppWalletHistoriqueRoute,
   AppWalletRechargerRoute: AppWalletRechargerRoute,
