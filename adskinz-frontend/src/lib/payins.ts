@@ -25,6 +25,7 @@ export const PAYIN_COUNTRIES: Country[] = [
 
 // Logos présents dans public/afriq ; les autres opérateurs affichent leur initiale.
 export const operatorLogo = (name: string): string | null => {
+  if (name === "T-Money") return "/afriq/mixx.png";
   const key = ["orange", "moov", "mtn", "wave", "amana", "telecel", "m-pesa"].find((k) => name.toLowerCase().startsWith(k));
   return key ? `/afriq/${key.replace("-", "")}.png` : null;
 };

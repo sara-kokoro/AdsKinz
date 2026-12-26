@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import logging
+import time
 import uuid
 from decimal import Decimal
 
@@ -203,12 +204,18 @@ async def deposit_history(advertiser: CurrentAdvertiserDep, session: SessionDep)
     return {"items": items[:40]}
 
 
+_momo_checked: dict[uuid.UUID, float] = {}
+
+
 @router.post("/momo-orders/{order_id}/refresh", dependencies=[Depends(momo_refresh_rate_limit)])
 async def momo_refresh(order_id: uuid.UUID, advertiser: CurrentAdvertiserDep, session: SessionDep) -> dict:
     order = await session.get(MomoOrder, order_id)
     if order is None or order.advertiser_id != advertiser.id:
         raise NotFoundError("Payment not found.")
-    if not order.processed:
+    # Au plus un appel MoneyFusion toutes les 30 s par paiement, et plus rien après 1 h.
+    now = time.monotonic()
+    if momo_service.view(order)["status"] == "pending" and now - _momo_checked.get(order_id, -60.0) >= 30:
+        _momo_checked[order_id] = now
         try:
             await momo_service.process_order(order_id)
         except Exception:  # noqa: BLE001 - MoneyFusion indisponible : on réessaiera

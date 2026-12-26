@@ -8,11 +8,12 @@ import { fmtDate, fmtUsd } from "@/lib/format";
 import { getLang } from "@/i18n";
 
 const L = (fr: string, en: string) => (getLang() === "en" ? en : fr);
-const tone = { pending: "text-warning", credited: "text-primary", cancelled: "text-danger" };
+const tone = { pending: "text-warning", credited: "text-primary", cancelled: "text-danger", expired: "text-subtle" };
 
 function statusText(d: DepositEntry) {
   if (d.status === "credited") return L("Crédité", "Credited");
   if (d.status === "cancelled") return L("Annulé", "Cancelled");
+  if (d.status === "expired") return L("Non confirmé", "Not confirmed");
   if (d.kind === "crypto")
     return L(`En attente : ${Math.min(d.confirmations ?? 0, d.required ?? 1)}/${d.required} confirmation(s)`, `Pending: ${Math.min(d.confirmations ?? 0, d.required ?? 1)}/${d.required} confirmation(s)`);
   return L("En attente", "Pending");
@@ -37,7 +38,7 @@ export function DepositList({ limit }: { limit?: number }) {
     refetchInterval: (q) => (q.state.data?.items.some((i) => i.status === "pending") ? 15000 : false),
   });
   const open = list.data?.items.find((i) => i.id === openId);
-  // Détail d'un Mobile Money en attente : on interroge MoneyFusion toutes les 10 s.
+  // Détail d'un Mobile Money en attente : on interroge MoneyFusion toutes les 30 s.
   const check = useQuery({
     queryKey: ["momo-refresh", openId],
     queryFn: async () => {
@@ -49,7 +50,7 @@ export function DepositList({ limit }: { limit?: number }) {
       return result;
     },
     enabled: open?.kind === "momo" && open.status === "pending",
-    refetchInterval: 10000,
+    refetchInterval: 30000,
     gcTime: 0,
   });
   const credited = list.data?.items.filter((i) => i.status === "credited").length;
@@ -88,10 +89,13 @@ export function DepositList({ limit }: { limit?: number }) {
               <div key={k} className="flex justify-between gap-3"><dt className="text-subtle">{k}</dt><dd className="break-all text-right font-semibold">{v}</dd></div>
             ))}
           </dl>
+          {open?.status === "expired" && (
+            <p className="text-[12px] text-subtle">{L("Aucune confirmation après 1 heure. Si tu as bien payé, écris au support.", "No confirmation after 1 hour. If you did pay, contact support.")}</p>
+          )}
           {open?.status === "pending" && (
             <p className="text-[12px] text-subtle">
               {open.kind === "momo"
-                ? check.isFetching ? L("Vérification auprès de MoneyFusion…", "Checking with MoneyFusion…") : L("Vérification automatique toutes les 10 secondes.", "Checked automatically every 10 seconds.")
+                ? check.isFetching ? L("Vérification auprès de MoneyFusion…", "Checking with MoneyFusion…") : L("Vérification automatique toutes les 30 secondes.", "Checked automatically every 30 seconds.")
                 : L("Le solde sera crédité dès que la transaction ne pourra plus être annulée par le réseau.", "Your balance is credited once the network can no longer reverse the transaction.")}
             </p>
           )}

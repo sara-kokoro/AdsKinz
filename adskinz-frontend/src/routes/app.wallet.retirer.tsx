@@ -7,6 +7,7 @@ import { PageHeader, btnGhost, btnPrimary, inputCls } from "@/components/app/Pag
 import { Q, card } from "@/components/app/Q";
 import { fmtUsd } from "@/lib/format";
 import { t, getLang } from "@/i18n";
+import { MomoLogos } from "@/components/app/MomoLogos";
 import { MethodLogo } from "@/components/app/DepositList";
 import { currencyLabel, currencyOf } from "@/lib/payins";
 import { CountrySelect } from "@/components/app/CountrySelect";
@@ -63,7 +64,7 @@ function Withdraw() {
             </div>
             <div className="grid grid-cols-3 gap-2">{(["crypto", "paypal", "mobile"] as const).map((m) => (
               <button key={m} aria-pressed={method === m} onClick={() => { setMethod(m); setAddress(""); }} className={`pressable flex flex-col items-center gap-2 rounded-2xl border p-3 text-[12px] font-semibold ${method === m ? "border-primary bg-primary/10" : "border-border"}`}>
-                <MethodLogo name={m} src={m === "crypto" ? "/networks/ton.png" : m === "paypal" ? "/networks/paypal.png" : "/afriq/orange.png"} />
+                {m === "mobile" ? <span className="flex h-9 items-center"><MomoLogos className="h-5 w-5" /></span> : <MethodLogo name={m} src={m === "crypto" ? "/networks/ton.png" : "/networks/paypal.png"} />}
                 {m === "mobile" ? "Mobile Money" : m === "paypal" ? "PayPal" : "Crypto"}
               </button>))}</div>
             {method === "mobile" && <>

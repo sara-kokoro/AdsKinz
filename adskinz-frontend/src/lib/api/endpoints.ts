@@ -16,7 +16,7 @@ export type Placement = { placementId: string; channelName: string; isPrivate: b
 type PrivatePreview = { title: string; subscribers: number | null; minSubscribers: number; botReady: boolean; photo: string | null; suggestedCategory: string | null };
 
 export type DepositEntry = {
-  id: string; kind: "momo" | "crypto"; status: "pending" | "credited" | "cancelled"; network: string;
+  id: string; kind: "momo" | "crypto"; status: "pending" | "credited" | "cancelled" | "expired"; network: string;
   operator: string | null; country: string | null; phone: string | null; amountUsd: number;
   currency: string | null; localTotal: number | null; createdAt: string;
   confirmations: number | null; required: number | null; txHash: string | null;

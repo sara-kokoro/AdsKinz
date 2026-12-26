@@ -10,6 +10,7 @@ import { t, useT } from "@/i18n";
 import { PageHeader, inputCls , Section } from "@/components/app/PageHeader";
 import { Q, card } from "@/components/app/Q";
 import { CRYPTO_NETWORKS } from "@/lib/constants";
+import { MomoLogos } from "@/components/app/MomoLogos";
 import { DepositList } from "@/components/app/DepositList";
 import { CountrySelect } from "@/components/app/CountrySelect";
 import { PAYIN_COUNTRIES, currencyLabel, currencyOf, operatorLogo } from "@/lib/payins";
@@ -49,7 +50,7 @@ function TopUp() {
           <button className={choiceCls} onClick={() => setMethod("momo")}>
             <Smartphone className="h-7 w-7" />
             <span className="flex-1">Mobile Money (Africa)</span>
-            <span className="flex gap-1">{["orange", "mtn", "wave"].map((o) => <Logo key={o} src={`/afriq/${o}.png`} fallback={null} className="h-6 w-6" />)}</span>
+            <MomoLogos />
           </button>
         </div>
       ) : (
@@ -110,7 +111,7 @@ function MobileMoney({ fr }: { fr: boolean }) {
         <div className="grid grid-cols-2 gap-2">
           {country.ops.map((o) => (
             <button key={o} onClick={() => setOperator(o)} className={`pressable flex items-center gap-2 rounded-xl border p-2 text-left text-[13px] font-semibold ${operator === o ? "border-primary bg-primary/10" : "border-transparent bg-background"}`}>
-              <Logo src={operatorLogo(o)} fallback={<span className="flex h-7 w-7 items-center justify-center rounded-md bg-card">{o[0]}</span>} />{o}
+              <Logo src={operatorLogo(o)} fallback={<span className="flex h-7 w-7 items-center justify-center rounded-md bg-card">{o[0]}</span>} />{o === "T-Money" ? "Mixx By Yas (T-Money)" : o}
             </button>
           ))}
         </div>

@@ -26,7 +26,27 @@ from app.services import billing_service, email_service
 logger = logging.getLogger(__name__)
 
 NETWORK_LABELS["momo"] = "Mobile Money"
-STATUS_URL = "https://www.pay.moneyfusion.net/paiementNotif/{token}"
+# Deux adresses de statut : celle de la documentation, puis celle déjà utilisée par le relais.
+STATUS_URLS = (
+    "https://www.pay.moneyfusion.net/paiementNotif/{token}",
+    "https://payin.moneyfusion.net/api/v1/pay/payment/{token}",
+)
+GIVE_UP_AFTER = timedelta(hours=1)  # ensuite : webhook tardif ou support
+
+
+async def fetch_status(token: str) -> dict:
+    async with httpx.AsyncClient(timeout=20, follow_redirects=True) as client:
+        for url in STATUS_URLS:
+            try:
+                response = await client.get(url.format(token=token))
+                response.raise_for_status()
+                data = response.json().get("data")
+                if isinstance(data, dict) and data.get("statut"):
+                    return data
+                logger.warning("momo.status_unreadable url=%s body=%s", url.split("{")[0], response.text[:300])
+            except (httpx.HTTPError, ValueError, AttributeError) as exc:
+                logger.warning("momo.status_failed url=%s error=%s", url.split("{")[0], exc)
+    raise RuntimeError("MoneyFusion status unavailable")
 
 COUNTRIES: dict[str, list[str]] = {
     "SN": ["Orange Money", "Free Money", "Wave", "Expresso", "Wizall"],
@@ -116,10 +136,7 @@ async def process_order(order_id: uuid.UUID) -> bool:
         ).scalar_one_or_none()
         if order is None or order.processed:
             return False
-        async with httpx.AsyncClient(timeout=20) as client:
-            response = await client.get(STATUS_URL.format(token=order.token))
-        response.raise_for_status()
-        data = response.json().get("data") or {}
+        data = await fetch_status(order.token)
         order.status = str(data.get("statut") or "pending")[:16]
         if order.status != "paid":
             return False
@@ -169,11 +186,11 @@ async def handle_webhook(token: str) -> None:
 
 
 async def process_pending(advertiser_id: uuid.UUID | None = None) -> int:
-    """Rattrape les webhooks manqués (3 derniers jours)."""
+    """Rattrape les webhooks manqués (paiements de moins d'une heure)."""
     stmt = select(MomoOrder.id).where(
         MomoOrder.processed.is_(False),
         MomoOrder.status != "failure",
-        MomoOrder.created_at >= datetime.now(UTC) - timedelta(days=3),
+        MomoOrder.created_at >= datetime.now(UTC) - GIVE_UP_AFTER,
     )
     if advertiser_id is not None:
         stmt = stmt.where(MomoOrder.advertiser_id == advertiser_id)
@@ -191,8 +208,10 @@ async def process_pending(advertiser_id: uuid.UUID | None = None) -> int:
 def view(order: MomoOrder) -> dict:
     if order.processed:
         state = "credited"
-    elif order.status == "failure" or order.created_at < datetime.now(UTC) - timedelta(days=3):
+    elif order.status == "failure":
         state = "cancelled"
+    elif order.created_at < datetime.now(UTC) - GIVE_UP_AFTER:
+        state = "expired"
     else:
         state = "pending"
     return {
