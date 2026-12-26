@@ -862,7 +862,8 @@
     "ended": "Ended",
     "seeAd": "See the ad",
     "getLink": "View my ad",
-    "join": "1. Join the channel"
+    "join": "1. Join the channel",
+    "notYet": "Not published yet. Channels will appear here with their links."
   },
   "guide": {
     "nav": "Beginner guide",

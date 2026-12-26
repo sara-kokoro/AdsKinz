@@ -862,7 +862,8 @@
     "ended": "Terminée",
     "seeAd": "Voir la pub",
     "getLink": "Voir ma pub",
-    "join": "1. Rejoindre le canal"
+    "join": "1. Rejoindre le canal",
+    "notYet": "Pas encore diffusée. Les canaux apparaîtront ici avec leurs liens."
   },
   "guide": {
     "nav": "Guide débutant",

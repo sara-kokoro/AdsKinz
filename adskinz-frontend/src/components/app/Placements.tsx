@@ -17,6 +17,7 @@ function Row({ campaignId, p }: { campaignId: string; p: Placement }) {
     <div className={card}>
       <p className="font-semibold">{p.channelName}</p>
       <p className="text-[12px] text-subtle">{new Date(p.postedAt).toLocaleString()}{p.isPrivate ? ` · ${t("priv.private")}` : ""}{p.live ? "" : ` · ${t("priv.ended")}`}</p>
+      {p.channelLink && <div className="mt-2"><Ext href={p.channelLink} label={p.channelLink.replace("https://", "")} /></div>}
       {p.live && (
         <div className="mt-2 flex flex-wrap gap-4">
           {!p.isPrivate && p.postLink && <Ext href={p.postLink} label={t("priv.seeAd")} />}
@@ -30,10 +31,10 @@ function Row({ campaignId, p }: { campaignId: string; p: Placement }) {
 
 export function Placements({ campaignId }: { campaignId: string }) {
   const list = useQuery({ queryKey: ["placements", campaignId], queryFn: () => api.campaigns.placements(campaignId) });
-  if (!list.data?.items.length) return null;
+  if (!list.data) return null;
   return (
     <Section title={t("priv.where")}>
-      <div className="space-y-2">{list.data.items.map((p) => <Row key={p.placementId} campaignId={campaignId} p={p} />)}</div>
+      <div className="space-y-2">{!list.data.items.length && <p className="text-[13px] text-subtle">{t("priv.notYet")}</p>}{list.data.items.map((p) => <Row key={p.placementId} campaignId={campaignId} p={p} />)}</div>
     </Section>
   );
 }

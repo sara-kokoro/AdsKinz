@@ -12,7 +12,7 @@ import type {
 // GET/PATCH /auth/me répond en snake_case (comme tout endpoint auth/billing) :
 // cette fonction est le seul endroit qui connaît cette forme brute.
 // Le backend stocke déjà le « @ » devant le pseudo : on l'enlève, l'affichage le remet.
-export type Placement = { placementId: string; channelName: string; isPrivate: boolean; live: boolean; postLink: string | null; postedAt: string };
+export type Placement = { placementId: string; channelName: string; channelLink: string | null; isPrivate: boolean; live: boolean; postLink: string | null; postedAt: string };
 type PrivatePreview = { title: string; subscribers: number | null; minSubscribers: number; botReady: boolean; photo: string | null; suggestedCategory: string | null; suggestedLanguage: string | null };
 
 export type DepositEntry = {
