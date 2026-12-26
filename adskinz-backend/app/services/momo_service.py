@@ -26,11 +26,8 @@ from app.services import billing_service, email_service
 logger = logging.getLogger(__name__)
 
 NETWORK_LABELS["momo"] = "Mobile Money"
-# Deux adresses de statut : celle de la documentation, puis celle déjà utilisée par le relais.
-STATUS_URLS = (
-    "https://www.pay.moneyfusion.net/paiementNotif/{token}",
-    "https://payin.moneyfusion.net/api/v1/pay/payment/{token}",
-)
+# Sans « www » : www.pay.moneyfusion.net refuse la connexion TLS.
+STATUS_URLS = ("https://pay.moneyfusion.net/paiementNotif/{token}",)
 GIVE_UP_AFTER = timedelta(hours=1)  # ensuite : webhook tardif ou support
 
 
