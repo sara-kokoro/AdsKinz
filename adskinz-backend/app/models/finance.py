@@ -32,7 +32,7 @@ class Deposit(Base, UUIDPrimaryKeyMixin, TimestampMixin, UpdatedAtMixin):
 
     __tablename__ = "deposits"
     __table_args__ = (
-        CheckConstraint("network IN ('ton','trc20','bnb','eth','btc','usdc_eth','usdt_eth','usdt_sol')", name="network_valid"),
+        CheckConstraint("network IN ('ton','trc20','bnb','eth','btc','usdc_eth','usdt_eth','usdt_sol','momo')", name="network_valid"),
         CheckConstraint(
             "status IN ('awaiting_confirmation', 'confirmed')", name="status_valid"
         ),
@@ -320,3 +320,21 @@ class PaymentoOrder(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     status: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     processed: Mapped[bool] = mapped_column(default=False, server_default="false", nullable=False)
     callback_received_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class MomoOrder(Base, UUIDPrimaryKeyMixin, TimestampMixin):
+    """Un paiement Mobile Money (MoneyFusion) lancé par un annonceur."""
+
+    __tablename__ = "momo_orders"
+
+    advertiser_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("advertisers.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    amount_fcfa: Mapped[int] = mapped_column(Integer, nullable=False)
+    amount_usd: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    country: Mapped[str] = mapped_column(String(2), nullable=False)
+    operator: Mapped[str] = mapped_column(String(40), nullable=False)
+    phone: Mapped[str] = mapped_column(String(20), nullable=False)
+    token: Mapped[str] = mapped_column(String(100), nullable=False, unique=True)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="pending", server_default="pending")
+    processed: Mapped[bool] = mapped_column(default=False, server_default="false", nullable=False)

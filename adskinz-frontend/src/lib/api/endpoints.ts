@@ -136,6 +136,9 @@ export const api = {
     depositNetworks: () => apiFetch<{ items: { id: string; label: string; asset: string; provider?: string; min_deposit?: number }[] }>("/billing/deposit-networks"),
     depositAddress: (network: string) => apiFetch<DepositAddress>(`/billing/deposit-address?network=${network}`),
     paymentoCheckout: (network: string, amount: number) => apiFetch<{ payment_url: string }>("/billing/paymento-order", { method: "POST", json: { network, amount } }),
+    momoCheckout: (b: { amount: number; country: string; operator: string; phone: string; name: string }) =>
+      apiFetch<{ payment_url: string }>("/billing/momo-order", { method: "POST", json: b, timeoutMs: 45000 }),
+    momoCheck: () => apiFetch<{ credited: number }>("/billing/momo-check", { method: "POST" }),
     paymentoCheck: () => apiFetch<{ credited: number }>("/billing/paymento-check", { method: "POST" }),
     // Retraits : USDT sur TON ("UQ…") ou BEP20 / BNB Smart Chain ("0x…").
     withdraw: (b: { amount: number; address: string; network: "ton" | "bnb" | "mobile" | "paypal"; memo?: string; country?: string; operator?: string; holder?: string }) =>

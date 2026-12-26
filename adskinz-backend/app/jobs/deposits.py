@@ -19,6 +19,7 @@ from app.core.errors import NotFoundError, ValidationError
 from app.database import session_scope
 from app.models.accounts import Advertiser
 from app.models.finance import Deposit, WalletAddress
+from app.services import momo_service
 from app.services import (
     billing_service,
     email_service,
@@ -579,6 +580,7 @@ async def deposit_watcher() -> dict:
     for email, amount, network, fee in notifications:
         await email_service.send_deposit_confirmed(email, amount=amount, network=network, fee=fee)
     await paymento_service.process_pending()
+    await momo_service.process_pending()
     await sweep_runner.run_pending_sweeps()
     return summary
 

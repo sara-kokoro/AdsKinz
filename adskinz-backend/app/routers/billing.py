@@ -10,7 +10,7 @@ from decimal import Decimal
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
 from app.config import settings
@@ -34,11 +34,23 @@ from app.schemas.billing import (
     LedgerResponse,
 )
 from app.services import billing_service, paymento_service, toncenter_service, wallet_service
+from app.services import momo_service
 from app.jobs.deposits import ton_webhook_trigger, verify_deposit_address
 
 router = APIRouter(prefix="/billing", tags=["billing"])
 
 paymento_rate_limit = RateLimiter("paymento_order", 5, 60)
+
+
+momo_rate_limit = RateLimiter("momo_order", 5, 60)
+
+
+class MomoOrderRequest(BaseModel):
+    amount: int
+    country: str = Field(min_length=2, max_length=2)
+    operator: str = Field(max_length=40)
+    phone: str = Field(pattern=r"^\d{7,12}$")
+    name: str = Field(min_length=2, max_length=80)
 
 
 class PaymentoOrderRequest(BaseModel):
@@ -132,6 +144,29 @@ async def paymento_ipn(request: Request) -> dict:
     await paymento_service.handle_callback(
         await request.body(), request.headers.get("x-hmac-sha256-signature", "")
     )
+    return {"ok": True}
+
+
+@router.post("/momo-order", dependencies=[Depends(momo_rate_limit)])
+async def momo_order(payload: MomoOrderRequest, advertiser: CurrentAdvertiserDep) -> dict:
+    return await momo_service.create_order(
+        advertiser.id, amount_fcfa=payload.amount, country=payload.country,
+        operator=payload.operator, phone=payload.phone, name=payload.name,
+    )
+
+
+@router.post("/momo-check", dependencies=[Depends(verify_deposit_rate_limit)])
+async def momo_check(advertiser: CurrentAdvertiserDep) -> dict:
+    return {"credited": await momo_service.process_pending(advertiser.id)}
+
+
+@router.post("/momo-webhook", include_in_schema=False)
+async def momo_webhook(request: Request) -> dict:
+    try:
+        token = str((await request.json()).get("tokenPay") or "")
+    except (ValueError, AttributeError):
+        return {"ok": False}
+    await momo_service.handle_webhook(token)
     return {"ok": True}
 
 

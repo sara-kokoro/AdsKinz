@@ -268,6 +268,11 @@ class Settings(BaseSettings):
     TELEGRAM_LOGIN_BOT_USERNAME: str = "adskinz2bot"
     TELEGRAM_LOGIN_MAX_AGE_SECONDS: int = 86_400
 
+    # --- Mobile Money (MoneyFusion) : dépôts des annonceurs ---
+    MONEYFUSION_PAYIN_URL: str = "https://pay.moneyfusion.net/Adskinz/b65280b02d9e160d/pay/"
+    MOMO_MIN_DEPOSIT_FCFA: int = 620
+    MOMO_MAX_DEPOSIT_FCFA: int = 1_000_000
+
     # --- Wallet: FCFA conversion (Exchange step) ---
     FCFA_PER_USDT_DEPOSIT: int = 620  # Mobile Money deposits are credited at this rate
     FCFA_PER_USDT_WITHDRAW: int = 510  # earned USD -> FCFA (Exchange) and Mobile Money payouts

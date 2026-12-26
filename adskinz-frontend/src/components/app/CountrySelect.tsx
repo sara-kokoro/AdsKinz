@@ -2,10 +2,10 @@ import { useState } from "react";
 import { inputCls } from "@/components/app/PageHeader";
 import { COUNTRIES, flag, type Country } from "@/lib/payouts";
 
-export function CountrySelect({ value, onChange, lang }: { value: Country | null; onChange: (c: Country) => void; lang: "fr" | "en" }) {
+export function CountrySelect({ value, onChange, lang, countries = COUNTRIES }: { countries?: Country[]; value: Country | null; onChange: (c: Country) => void; lang: "fr" | "en" }) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
-  const list = COUNTRIES.filter((c) => c[lang].toLowerCase().includes(search.trim().toLowerCase()));
+  const list = countries.filter((c) => c[lang].toLowerCase().includes(search.trim().toLowerCase()));
   return (
     <div>
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={`${inputCls} flex items-center justify-between gap-2 text-left`}>
