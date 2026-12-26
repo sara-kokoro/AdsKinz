@@ -364,6 +364,8 @@ class Settings(BaseSettings):
     R2_UPLOAD_URL_EXPIRY_SECONDS: int = 300
     R2_MAX_UPLOAD_BYTES: int = 5 * 1024 * 1024
     LOW_BALANCE_ALERT_RATIO: Decimal = Decimal("0.10")
+    # Même valeur que le secret PROXY_SECRET du Worker adskinz-proxy.
+    PROXY_SHARED_SECRET: str = ""
     FRAUD_SCORE_BILLING_THRESHOLD: Decimal = Decimal("0.70")
     SUPPORTED_TRANSLATION_LANGS: str = "en,fr,ru,zh"
     TRANSLATION_CONCURRENCY: int = 4

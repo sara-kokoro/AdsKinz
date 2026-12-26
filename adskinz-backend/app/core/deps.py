@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hmac
 import uuid
 from dataclasses import dataclass
 from typing import Annotated, Literal
@@ -70,6 +71,15 @@ def client_ip(request: Request) -> str:
     itself at the edge, so a client can't forge it) first, then the more
     generic forwarding headers Koyeb sets when Cloudflare isn't involved.
     """
+    # Behind our Cloudflare Worker, cf-connecting-ip reaches Koyeb as the
+    # Worker's own address. The Worker forwards the visitor's IP in a private
+    # header, trusted only with the shared secret so nobody can forge it.
+    secret = settings.PROXY_SHARED_SECRET
+    proxied_ip = request.headers.get("x-adskinz-client-ip")
+    if secret and proxied_ip and hmac.compare_digest(
+        request.headers.get("x-adskinz-proxy", "").encode(), secret.encode()
+    ):
+        return proxied_ip.strip()
     cf_ip = request.headers.get("cf-connecting-ip")
     if cf_ip:
         return cf_ip.strip()
