@@ -13,42 +13,82 @@ _BULLET_RE = re.compile(r"^\s*(?:✅|☑️|📥|📱|•|-|▪️|✔️)\s*")
 _TAGS_RE = re.compile(r"<[^>]+>")
 
 
-def build_rich_html(ad_text: str, image_url: str | None, label: str, url: str) -> str:
-    """Première ligne = titre, lignes à puce = liste, le reste = paragraphes.
+_FOOTER = '<footer><a href="https://adskinz.me/">Sponsorisé via AdsKinz</a></footer>'
+_AD_LIMIT = 160  # longueur d'une description Telegram Ads
 
-    ``ad_text`` est le HTML déjà validé de l'éditeur.
-    """
-    lines = [line.strip() for line in ad_text.splitlines() if line.strip()]
+
+def _lines(ad_text: str) -> list[str]:
+    # L'éditeur peut avoir échappé deux fois « & » : on ramène à une seule fois.
+    while "&amp;amp;" in ad_text:
+        ad_text = ad_text.replace("&amp;amp;", "&amp;")
+    lines = (line.strip() for line in ad_text.splitlines())
+    return [line for line in lines if line and not set(line) <= set("═─-_= ")]
+
+
+def _body(lines: list[str]) -> str:
     parts: list[str] = []
-    if image_url:
-        parts.append(f'<img src="{html.escape(image_url)}"/>')
-    if lines:
-        parts.append(f"<h3>{_TAGS_RE.sub('', lines[0])}</h3>")
     items: list[str] = []
-
-    def flush() -> None:
-        if items:
-            parts.append("<ul>" + "".join(f"<li>{item}</li>" for item in items) + "</ul>")
-            items.clear()
-
-    for line in lines[1:]:
-        if set(line) <= set("═─-_= "):
-            continue
-        if _BULLET_RE.match(line):
+    for line in [*lines, None]:
+        if line is not None and _BULLET_RE.match(line):
             items.append(_BULLET_RE.sub("", line))
-        else:
-            flush()
+            continue
+        if items:
+            parts.append("<ul>" + "".join(f"<li>{i}</li>" for i in items) + "</ul>")
+            items = []
+        if line is not None:
             parts.append(f"<p>{line}</p>")
-    flush()
-    parts.append(
-        '<tg-button-row align="center">'
-        f'<tg-button type="url" style="primary" url="{html.escape(url)}">'
+    return "".join(parts)
+
+
+def _button(label: str, url: str, style: str) -> str:
+    return (
+        f'<tg-button-row><tg-button type="url" style="{style}" url="{html.escape(url)}">'
         f"{html.escape(label)}</tg-button></tg-button-row>"
     )
-    parts.append(
-        '<hr/><footer><a href="https://adskinz.me/">Sponsorisé via AdsKinz</a></footer>'
+
+
+def build_variants(
+    name: str, ad_text: str, image_url: str | None, label: str, url: str
+) -> list[str]:
+    """Trois présentations de la même pub."""
+    lines = _lines(ad_text)
+    title = _TAGS_RE.sub("", lines[0]) if lines else html.escape(name)
+    rest = lines[1:]
+    image = f'<img src="{html.escape(image_url)}"/>' if image_url else ""
+    if label.strip().lower() == "open":
+        label = "VOIR LA CHAÎNE" if "t.me/" in url else "DÉCOUVRIR"
+
+    # A : carte façon Telegram Ads. Coupée sur le texte sans balises.
+    plain = " ".join(_TAGS_RE.sub("", _BULLET_RE.sub("", line)) for line in (rest or lines))
+    if len(plain) > _AD_LIMIT:
+        plain = html.escape(html.unescape(plain)[:_AD_LIMIT].rsplit(" ", 1)[0]) + "…"
+    card = (
+        f"<blockquote>{image}<p><b>Publicité</b></p><p><b>{html.escape(name)}</b></p>"
+        f"<p>{plain}</p><hr/>{_button(label, url, 'link')}</blockquote>{_FOOTER}"
     )
-    return "".join(parts)
+
+    # Légende grise sous l'image : la première phrase qui n'est pas une puce.
+    caption = next((l for l in rest if not _BULLET_RE.match(l)), "")
+    if image and caption:
+        image = f"<figure>{image}<figcaption><i>{caption}</i></figcaption></figure>"
+        rest = [l for i, l in enumerate(rest) if i != rest.index(caption)]
+
+    # B : titre au-dessus de l'image, puis le texte complet.
+    headline = f"<h2>{title}</h2>{image}{_body(rest)}{_button(label, url, 'primary')}<hr/>{_FOOTER}"
+
+    # C : avantages en tableau, le reste replié.
+    perks = [_BULLET_RE.sub("", l) for l in rest if _BULLET_RE.match(l)]
+    others = [l for l in rest if not _BULLET_RE.match(l)]
+    table = (
+        "<table bordered striped>"
+        + "".join(f"<tr><td>{perk}</td></tr>" for perk in perks)
+        + "</table>"
+        if perks
+        else ""
+    )
+    details = f"<details><summary>En savoir plus</summary>{_body(others)}</details>" if others else ""
+    compact = f"{image}<h3>{title}</h3>{table}{details}{_button(label, url, 'success')}{_FOOTER}"
+    return [card, headline, compact]
 
 
 async def send_rich(chat_id: int, rich_html: str) -> str | None:
