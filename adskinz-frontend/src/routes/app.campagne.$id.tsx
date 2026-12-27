@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Pencil, Trash2 } from "lucide-react";
 import { api } from "@/lib/api/endpoints";
 import { q, useApiMutation } from "@/hooks/use-api";
+import { RichEditor } from "@/components/app/RichEditor";
 import { PageHeader, Section, StatCard, btnGhost, btnPrimary, inputCls } from "@/components/app/PageHeader";
 import { Q, card } from "@/components/app/Q";
 import { StatsChart } from "@/components/app/StatsChart";
@@ -77,6 +78,14 @@ function Body({ c }: { c: Campaign }) {
           {c.status !== "active" && left <= 0 && <p className="mt-2 text-[12px] text-warning">{t("x.fundToStart")}</p>}
         </Section>
       )}
+      <Section title="Éditeur riche">
+        {c.creatives.map((k, n) => (
+          <details key={k.id} className="mb-2 rounded-xl border border-border p-3">
+            <summary className="min-h-8 cursor-pointer text-[14px] font-semibold">Créatif {n + 1}</summary>
+            <RichEditor campaignId={c.id} creativeId={k.id} />
+          </details>
+        ))}
+      </Section>
       <Section title={t("camp.adsCount", { n: c.creatives.length, max: LIMITS.maxCreatives })}>
         <div className="space-y-2">
           {c.creatives.map((k) => edit?.id === k.id ? (

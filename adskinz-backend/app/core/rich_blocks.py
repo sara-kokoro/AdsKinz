@@ -114,6 +114,10 @@ def render_blocks(blocks: list[dict], link: Callable[[str], str] = lambda url: u
         if kind in ("paragraph", "footer"):
             tag = "p" if kind == "paragraph" else "footer"
             return f"<{tag}>{text(block.get('text'))}</{tag}>"
+        if kind == "quote" and block.get("blocks"):
+            if depth >= MAX_DEPTH:
+                raise BlockError("Trop de blocs imbriqués.")
+            return f"<blockquote>{''.join(one(c, depth + 1) for c in block['blocks'])}</blockquote>"
         if kind == "quote":
             extra = " expandable" if block.get("expandable") else ""
             return f"<blockquote{extra}>{text(block.get('text'))}{cite(block)}</blockquote>"
@@ -169,7 +173,22 @@ def render_blocks(blocks: list[dict], link: Callable[[str], str] = lambda url: u
             return f"<tg-button-row{attr}>{''.join(map(button, block.get('buttons', [])[:8]))}</tg-button-row>"
         raise BlockError(f"Bloc inconnu : {kind}")
 
+    def check(block: dict) -> None:
+        """Refuse les blocs vides, que Telegram n'affiche pas ou rejette."""
+        kind = block.get("type")
+        needed = {"list": "items", "table": "rows", "details": "blocks", "buttons": "buttons",
+                  "collage": "media", "slideshow": "media"}.get(kind)
+        if kind in ("heading", "paragraph", "footer", "quote", "pullquote", "code", "math"):
+            needed = "blocks" if kind == "quote" and "blocks" in block else "text"
+        if needed and not str(block.get(needed) or "").strip("[] "):
+            raise BlockError(f"Un bloc « {kind} » est vide : remplis-le ou supprime-le.")
+        if kind == "details" or (kind == "quote" and "blocks" in block):
+            for child in block["blocks"]:
+                check(child)
+
     try:
+        for block in blocks:
+            check(block)
         return "".join(one(block, 0) for block in blocks)
     except (TypeError, KeyError, AttributeError, OverflowError) as exc:
         raise BlockError("Un bloc est mal formé.") from exc

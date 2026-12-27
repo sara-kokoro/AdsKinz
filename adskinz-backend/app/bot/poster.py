@@ -9,6 +9,7 @@ from app.bot.aiogram_bot import post_ad
 from app.config import settings
 from app.bot.rich import FORMATS, post_rich, render
 from app.core.ad_links import rewrite_links
+from app.core.rich_blocks import BlockError, render_blocks
 from app.core.security import generate_tracking_id
 from app.database import session_scope
 from app.models.tracking import ScheduledPost, TrackingLink
@@ -16,6 +17,7 @@ from app.redis_client import incr_channel_daily_posts
 from app.services import ad_selection_service
 
 logger = logging.getLogger(__name__)
+_RICH_FOOTER = '<footer><a href="https://adskinz.me/">Sponsorisé via AdsKinz</a></footer>'
 
 
 async def dispatch_posts(limit: int = 50) -> dict:
@@ -92,18 +94,24 @@ async def dispatch_posts(limit: int = 50) -> dict:
             summary["posts_created"] += 1
 
             message_id, error = None, None
-            if creative.ad_format in FORMATS[1:]:
-                message_id, refusal = await post_rich(
-                    channel.telegram_chat_id,
-                    render(
-                        creative.ad_format, creative.button_color,
-                        creative.brand_name or campaign.name, text, creative.image_url,
-                        button_label, settings.tracking_link(tracking_id),
-                    ),
+            rich_html = None
+            if creative.blocks:
+                try:
+                    rich_html = render_blocks(creative.blocks, shorten) + _RICH_FOOTER
+                except BlockError as exc:
+                    error = str(exc)
+            elif creative.ad_format in FORMATS[1:]:
+                rich_html = render(
+                    creative.ad_format, creative.button_color,
+                    creative.brand_name or campaign.name, text, creative.image_url,
+                    button_label, settings.tracking_link(tracking_id),
                 )
-                if refusal:  # la diffusion continue au format normal
-                    logger.warning("Rich message refusé (%s) : %s", creative.id, refusal)
-            if message_id is None:
+            # Jamais de remplacement silencieux : l'annonceur a validé cette mise
+            # en page. Refusée, elle n'est pas publiée et l'échec est journalisé.
+            wants_rich = bool(creative.blocks) or creative.ad_format in FORMATS[1:]
+            if rich_html:
+                message_id, error = await post_rich(channel.telegram_chat_id, rich_html)
+            if not wants_rich:
                 message_id, error = await post_ad(
                     channel.telegram_chat_id,
                     text,

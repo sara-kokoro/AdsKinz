@@ -155,3 +155,12 @@ async def post_rich(chat_id: int | str, rich_html: str) -> tuple[int | None, str
     if data.get("ok"):
         return data["result"]["message_id"], None
     return None, str(data.get("description"))
+
+
+async def delete_message(chat_id: int, message_id: int) -> None:
+    api = f"https://api.telegram.org/bot{settings.BOT_TOKEN}/deleteMessage"
+    try:
+        async with httpx.AsyncClient(timeout=10) as client:
+            await client.post(api, json={"chat_id": chat_id, "message_id": message_id})
+    except httpx.HTTPError:
+        pass  # un essai resté dans le canal privé est sans conséquence

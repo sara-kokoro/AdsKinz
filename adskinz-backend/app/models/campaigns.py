@@ -20,7 +20,8 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
 )
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column, relationship, validates
 
 from app.config import settings
 from app.core.enums import CampaignFormat, CampaignStatus
@@ -217,6 +218,15 @@ class CampaignCreative(Base, UUIDPrimaryKeyMixin, TimestampMixin, UpdatedAtMixin
     button_label: Mapped[str] = mapped_column(String(40), nullable=False)
     destination_url: Mapped[str] = mapped_column(Text, nullable=False)
     image_url: Mapped[str | None] = mapped_column(Text)
+    blocks: Mapped[list | None] = mapped_column(JSONB(none_as_null=True))
+
+    @validates("ad_text")
+    def _drop_stale_blocks(self, _key, value):
+        # Un texte modifié à l'ancienne remplace la mise en page en blocs.
+        if self.ad_text is not None and value != self.ad_text:
+            self.blocks = None
+        return value
+
     ad_format: Mapped[str] = mapped_column(String(10), nullable=False, default="classic", server_default="classic")
     button_color: Mapped[str] = mapped_column(String(5), nullable=False, default="blue", server_default="blue")
     ai_generated: Mapped[bool] = mapped_column(

@@ -31,6 +31,7 @@ from app.redis_client import close_redis, init_redis
 from app.routers import (
     admin,
     advertiser,
+    rich,
     auth,
     billing,
     pay_relay,
@@ -226,6 +227,7 @@ def create_app() -> FastAPI:
     app.include_router(auth.router)
     app.include_router(auth.admin_auth_router)
     app.include_router(advertiser.router)
+    app.include_router(rich.router)
     app.include_router(billing.router)
     app.include_router(wallet.router)
     app.include_router(publisher.router)

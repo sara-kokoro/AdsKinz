@@ -366,6 +366,8 @@ class Settings(BaseSettings):
     LOW_BALANCE_ALERT_RATIO: Decimal = Decimal("0.10")
     # Même valeur que le secret PROXY_SECRET du Worker adskinz-proxy.
     PROXY_SHARED_SECRET: str = ""
+    # Canal privé où les publications riches sont testées puis effacées.
+    RICH_CHECK_CHAT_ID: int | None = None
     FRAUD_SCORE_BILLING_THRESHOLD: Decimal = Decimal("0.70")
     SUPPORTED_TRANSLATION_LANGS: str = "en,fr,ru,zh"
     TRANSLATION_CONCURRENCY: int = 4
