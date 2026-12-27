@@ -99,3 +99,16 @@ def _presigned_url(*, content_type: str, key_prefix: str) -> dict[str, str]:
     )
     public_url = f"{settings.R2_PUBLIC_BASE_URL.rstrip('/')}/{key}"
     return {"upload_url": upload_url, "public_url": public_url, "content_type": content_type}
+
+
+def create_media_upload_url(*, advertiser_id: uuid.UUID, content_type: str, ext: str, size: int) -> dict[str, str]:
+    """Médias de l'éditeur riche : type et taille exacte sont dans la signature."""
+    _assert_configured()
+    key = f"creatives/{advertiser_id}/{uuid.uuid4().hex}.{ext}"
+    upload_url = _r2_client().generate_presigned_url(
+        "put_object",
+        Params={"Bucket": settings.R2_BUCKET, "Key": key, "ContentType": content_type, "ContentLength": size},
+        ExpiresIn=settings.R2_UPLOAD_URL_EXPIRY_SECONDS,
+    )
+    public_url = f"{settings.R2_PUBLIC_BASE_URL.rstrip('/')}/{key}"
+    return {"upload_url": upload_url, "public_url": public_url, "content_type": content_type}

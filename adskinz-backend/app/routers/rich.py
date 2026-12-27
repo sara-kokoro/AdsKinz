@@ -16,7 +16,7 @@ from app.core.errors import NotFoundError, ValidationError
 from app.core.rich_blocks import BlockError, render_blocks
 from app.models.accounts import UserAccount
 from app.routers.advertiser import _owned_campaign, _owned_creative
-from app.services import creative_service
+from app.services import creative_service, upload_service
 
 router = APIRouter(prefix="/advertiser/campaigns", tags=["rich editor"])
 _PATH = "/{campaign_id}/creatives/{creative_id}/blocks"
@@ -103,3 +103,26 @@ async def preview(
     if error:
         raise ValidationError(f"Telegram a refusé la publication : {error}")
     return {"sent": True}
+
+
+_MEDIA_TYPES = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp",
+                "image/gif": "gif", "video/mp4": "mp4"}
+_MEDIA_MAX = 7 * 1024 * 1024
+
+
+class MediaPayload(BaseModel):
+    content_type: str = Field(alias="contentType")
+    size: int = Field(gt=0)
+
+
+@router.post("/media-url", dependencies=[Depends(RateLimiter("rich_media", 30, 600))])
+async def media_url(payload: MediaPayload, advertiser: CurrentAdvertiserDep) -> dict[str, str]:
+    """Envoi direct vers R2. La taille est signée : un fichier plus gros est refusé."""
+    ext = _MEDIA_TYPES.get(payload.content_type)
+    if ext is None:
+        raise ValidationError("Formats acceptés : JPG, PNG, WEBP, GIF ou MP4.")
+    if payload.size > _MEDIA_MAX:
+        raise ValidationError("Le fichier doit faire moins de 7 Mo.")
+    return upload_service.create_media_upload_url(
+        advertiser_id=advertiser.id, content_type=payload.content_type, ext=ext, size=payload.size
+    )
