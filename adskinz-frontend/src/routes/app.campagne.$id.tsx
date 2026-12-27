@@ -52,9 +52,13 @@ function Body({ c }: { c: Campaign }) {
   const daily = useQuery({ queryKey: ["campaign", c.id, "stats"], queryFn: () => api.campaigns.campaignStats(c.id), retry: false });
   return (
     <>
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-5 [&>*:last-child]:col-span-2 lg:[&>*:last-child]:col-span-1">
         <StatCard label={t("landing.chartImpressions")} value={fmtInt(c.impressions)} />
         <StatCard label={t("landing.studioClicks")} value={fmtInt(c.clicks)} />
+        <StatCard
+          label="CTR"
+          value={c.impressions > 0 ? `${((c.clicks / c.impressions) * 100).toFixed(2)} %` : "-"}
+        />
         <StatCard label={t("landing.chartSpend")} value={fmtUsd(c.spent)} />
         <StatCard label={t("camp.remaining")} value={fmtUsd(left)} />
       </div>
