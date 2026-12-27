@@ -7,6 +7,7 @@ from datetime import UTC, datetime, timedelta
 
 from app.bot.aiogram_bot import post_ad
 from app.config import settings
+from app.core.ad_links import rewrite_links
 from app.core.security import generate_tracking_id
 from app.database import session_scope
 from app.models.tracking import ScheduledPost, TrackingLink
@@ -63,6 +64,29 @@ async def dispatch_posts(limit: int = 50) -> dict:
                     destination_url=creative.destination_url,
                 )
             )
+            # Liens écrits dans le texte : même destination que le bouton = même
+            # lien ; sinon un lien de suivi propre à cette publication.
+            short_links = {creative.destination_url.rstrip("/"): settings.tracking_link(tracking_id)}
+
+            def shorten(url: str) -> str:
+                key = url.rstrip("/")
+                if key not in short_links:
+                    extra_id = generate_tracking_id()
+                    session.add(
+                        TrackingLink(
+                            tracking_id=extra_id,
+                            campaign_id=campaign.id,
+                            creative_id=creative.id,
+                            scheduled_post_id=scheduled_post.id,
+                            placement_type="channel",
+                            placement_id=channel.id,
+                            destination_url=url,
+                        )
+                    )
+                    short_links[key] = settings.tracking_link(extra_id)
+                return short_links[key]
+
+            text = rewrite_links(text, shorten)
             await ad_selection_service.mark_served(session, creative)
             summary["posts_created"] += 1
 

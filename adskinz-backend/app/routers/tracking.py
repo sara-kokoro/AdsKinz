@@ -158,6 +158,7 @@ async def _record_click(
         ip_hash=ip_hash,
         user_agent=user_agent,
         referer=referer,
+        scheduled_post_id=link.scheduled_post_id,
     )
     billable = fraud_service.should_bill(score)
 

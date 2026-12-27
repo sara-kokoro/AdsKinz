@@ -79,6 +79,7 @@ async def score_click(
     ip_hash: str | None,
     user_agent: str | None,
     referer: str | None = None,
+    scheduled_post_id: uuid.UUID | None = None,
 ) -> tuple[Decimal, list[str]]:
     """Return ``(score, reasons)`` in the 0..1 range.
 
@@ -93,7 +94,7 @@ async def score_click(
     #    same link AND the same visitor (IP hash + device), never the link alone.
     agent = (user_agent or "")[:1000] or None  # same shape as Click.user_agent
     visitor = hashlib.sha256(f"{ip_hash}|{agent}".encode()).hexdigest()[:32]
-    first_time = await claim_once(f"click:{tracking_id}:{visitor}", ttl=3600)
+    first_time = await claim_once(f"click:{scheduled_post_id or tracking_id}:{visitor}", ttl=3600)
     if not first_time:
         score += _W_DUPLICATE
         reasons.append("duplicate_tracking_id")
@@ -103,7 +104,10 @@ async def score_click(
                 select(func.count())
                 .select_from(Click)
                 .where(
-                    Click.tracking_id == tracking_id,
+                    # Bouton et liens du texte d'un même post comptent une fois.
+                    Click.scheduled_post_id == scheduled_post_id
+                    if scheduled_post_id
+                    else Click.tracking_id == tracking_id,
                     Click.ip_hash == ip_hash,
                     Click.user_agent == agent,
                 )

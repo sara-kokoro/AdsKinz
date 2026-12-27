@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import asyncio
+import html
 import logging
 import random
+import re
 from datetime import datetime
 from urllib.parse import urlparse
 
@@ -75,7 +77,9 @@ def _compose_ad_html(raw_text: str, language: str | None = None) -> str:
     the same for every post regardless of language.
     """
     body_html = sanitize_telegram_html(raw_text)
-    if len(body_html) + len(_AD_FOOTER) <= TELEGRAM_CAPTION_LIMIT:
+    # Telegram compte le texte affiché, pas les balises ni les adresses des href.
+    visible = html.unescape(re.sub(r"<[^>]*>", "", body_html + _AD_FOOTER))
+    if len(visible.encode("utf-16-le")) // 2 <= TELEGRAM_CAPTION_LIMIT:
         return body_html + _AD_FOOTER
 
     allowed = TELEGRAM_CAPTION_LIMIT - len(_AD_FOOTER) - 1
