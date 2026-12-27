@@ -217,6 +217,8 @@ class CampaignCreative(Base, UUIDPrimaryKeyMixin, TimestampMixin, UpdatedAtMixin
     button_label: Mapped[str] = mapped_column(String(40), nullable=False)
     destination_url: Mapped[str] = mapped_column(Text, nullable=False)
     image_url: Mapped[str | None] = mapped_column(Text)
+    ad_format: Mapped[str] = mapped_column(String(10), nullable=False, default="classic", server_default="classic")
+    button_color: Mapped[str] = mapped_column(String(5), nullable=False, default="blue", server_default="blue")
     ai_generated: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default="false"
     )

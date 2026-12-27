@@ -7,6 +7,7 @@ from datetime import UTC, datetime, timedelta
 
 from app.bot.aiogram_bot import post_ad
 from app.config import settings
+from app.bot.rich import FORMATS, post_rich, render
 from app.core.ad_links import rewrite_links
 from app.core.security import generate_tracking_id
 from app.database import session_scope
@@ -90,14 +91,27 @@ async def dispatch_posts(limit: int = 50) -> dict:
             await ad_selection_service.mark_served(session, creative)
             summary["posts_created"] += 1
 
-            message_id, error = await post_ad(
-                channel.telegram_chat_id,
-                text,
-                button_label,
-                settings.tracking_link(str(tracking_id)),
-                image_url=creative.image_url,
-                language=language_served,
-            )
+            message_id, error = None, None
+            if creative.ad_format in FORMATS[1:]:
+                message_id, refusal = await post_rich(
+                    channel.telegram_chat_id,
+                    render(
+                        creative.ad_format, creative.button_color,
+                        creative.brand_name or campaign.name, text, creative.image_url,
+                        button_label, settings.tracking_link(tracking_id),
+                    ),
+                )
+                if refusal:  # la diffusion continue au format normal
+                    logger.warning("Rich message refusé (%s) : %s", creative.id, refusal)
+            if message_id is None:
+                message_id, error = await post_ad(
+                    channel.telegram_chat_id,
+                    text,
+                    button_label,
+                    settings.tracking_link(str(tracking_id)),
+                    image_url=creative.image_url,
+                    language=language_served,
+                )
             if error or message_id is None:
                 scheduled_post.post_error = error or "Telegram did not return a message id."
                 summary["errors"] += 1
