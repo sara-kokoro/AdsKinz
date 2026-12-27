@@ -15,7 +15,6 @@ import { sanitizeAdHtml } from "@/lib/sanitize";
 import type { Campaign } from "@/lib/api/types";
 import { t, getLang } from "@/i18n";
 import { PlacementsLink } from "@/components/app/Placements";
-import { CreativeFields, emptyDraft, type Draft } from "@/components/app/CreativeFields";
 
 export const Route = createFileRoute("/app/campagne/$id")({ component: Detail });
 
@@ -33,20 +32,9 @@ function Detail() {
 function Body({ c }: { c: Campaign }) {
   const inv = [["campaign", c.id], ["campaigns"], ["wallet"]];
   const [amount, setAmount] = useState(String(LIMITS.minCampaignTopUp));
-  const [draft, setDraft] = useState(emptyDraft);
-  const [edit, setEdit] = useState<{ id: string; draft: Draft; url: string } | null>(null);
-  const save = useApiMutation(
-    (e: { id: string; draft: Draft; url: string }) => api.campaigns.updateCreative(c.id, e.id, { ...e.draft, destinationUrl: e.url.trim() }),
-    { invalidate: inv, success: getLang() === "en" ? "Ad updated." : "Annonce modifiée.", onSuccess: () => setEdit(null) },
-  );
+  const [editing, setEditing] = useState<string | null>(null);
   const fund = useApiMutation((a: number) => api.campaigns.fund(c.id, a), { invalidate: inv, success: t("camp.budgetAdded") });
   const status = useApiMutation((s: Campaign["status"]) => api.campaigns.setStatus(c.id, s), { invalidate: inv, success: t("camp.statusUpdated") });
-  // Même lien de destination que la campagne par défaut : le backend exige une
-  // destinationUrl propre à chaque créatif, pas seulement au niveau de la campagne.
-  const add = useApiMutation(
-    () => api.campaigns.addCreative(c.id, { ...draft, destinationUrl: c.destinationUrl ?? "" }),
-    { invalidate: inv, success: t("camp.adAdded"), onSuccess: () => setDraft(emptyDraft()) },
-  );
   const upd = useApiMutation((v: { kid: string; isActive: boolean }) => api.campaigns.updateCreative(c.id, v.kid, { isActive: v.isActive }), { invalidate: inv });
   const del = useApiMutation((kid: string) => api.campaigns.deleteCreative(c.id, kid), { invalidate: inv, success: t("camp.adDeleted") });
   const left = c.budget - c.spent;
@@ -78,26 +66,13 @@ function Body({ c }: { c: Campaign }) {
           {c.status !== "active" && left <= 0 && <p className="mt-2 text-[12px] text-warning">{t("x.fundToStart")}</p>}
         </Section>
       )}
-      <Section title="Éditeur riche">
-        {c.creatives.map((k, n) => (
-          <details key={k.id} className="mb-2 rounded-xl border border-border p-3">
-            <summary className="min-h-8 cursor-pointer text-[14px] font-semibold">Créatif {n + 1}</summary>
-            <RichEditor campaignId={c.id} creativeId={k.id} />
-          </details>
-        ))}
-      </Section>
+      {editing && (
+        <RichEditor campaignId={c.id} creativeId={editing === "new" ? null : editing} fallbackUrl={c.destinationUrl ?? ""}
+          legacy={c.creatives.find((k) => k.id === editing)} onClose={() => setEditing(null)} />
+      )}
       <Section title={t("camp.adsCount", { n: c.creatives.length, max: LIMITS.maxCreatives })}>
         <div className="space-y-2">
-          {c.creatives.map((k) => edit?.id === k.id ? (
-            <div key={k.id} className={`${card} space-y-2`}>
-              <CreativeFields value={edit.draft} onChange={(d) => setEdit((cur) => cur && { ...cur, draft: d })} />
-              <input type="url" className={inputCls} aria-label={getLang() === "en" ? "Destination link" : "Lien de destination"} placeholder="https://" value={edit.url} onChange={(e) => setEdit({ ...edit, url: e.target.value })} />
-              <div className="flex gap-2">
-                <button className={btnPrimary} disabled={edit.draft.copy.trim().length < LIMITS.minAdTextLength || !edit.url.trim() || save.isPending} onClick={() => save.mutate(edit)}>{getLang() === "en" ? "Save" : "Enregistrer"}</button>
-                <button className={btnGhost} onClick={() => setEdit(null)}>{t("common.back")}</button>
-              </div>
-            </div>
-          ) : (
+          {c.creatives.map((k) => (
             <div key={k.id} className={card}>
               {k.imageUrl && <img src={k.imageUrl} alt="" className="mb-3 max-h-56 w-full rounded-2xl object-cover" />}
               <div className="ad-html break-words text-[14px]" dangerouslySetInnerHTML={{ __html: sanitizeAdHtml(k.copy) }} />
@@ -105,7 +80,7 @@ function Body({ c }: { c: Campaign }) {
               <div className="mt-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 text-[12px] text-subtle">
                 <span className="num">{t("camp.viewsClicks", { views: fmtInt(k.served), clicks: fmtInt(k.clicks) })}</span>
                 <div className="flex gap-3">
-                  <button className="pressable flex items-center gap-1 font-semibold text-primary" onClick={() => setEdit({ id: k.id, url: k.destinationUrl ?? "", draft: { copy: k.copy, buttonLabel: k.buttonLabel, imageUrl: k.imageUrl } })}><Pencil className="h-4 w-4" />{getLang() === "en" ? "Edit" : "Modifier"}</button>
+                  <button className="pressable flex items-center gap-1 font-semibold text-primary" onClick={() => setEditing(k.id)}><Pencil className="h-4 w-4" />{getLang() === "en" ? "Edit" : "Modifier"}</button>
                   <button className="pressable font-semibold text-primary" onClick={() => upd.mutate({ kid: k.id, isActive: !k.isActive })}>{k.isActive ? t("camp.deactivate") : t("camp.activate")}</button>
                   {c.creatives.length > 1 && <button aria-label={t("common.delete")} className="pressable text-danger" onClick={() => del.mutate(k.id)}><Trash2 className="h-4 w-4" /></button>}
                 </div>
@@ -113,10 +88,7 @@ function Body({ c }: { c: Campaign }) {
             </div>
           ))}
           {c.creatives.length < LIMITS.maxCreatives && (
-            <div className={`${card} space-y-2`}>
-              <CreativeFields value={draft} onChange={setDraft} />
-              <button className={btnPrimary} disabled={draft.copy.trim().length < LIMITS.minAdTextLength || add.isPending} onClick={() => add.mutate(undefined)}>{t("camp.addTheAd")}</button>
-            </div>
+            <button className={`${btnPrimary} w-full`} onClick={() => setEditing("new")}>Créer une publication</button>
           )}
         </div>
       </Section>
