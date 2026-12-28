@@ -155,8 +155,8 @@ async def serve(
             placement_id=mini_app.id,
             format=format,
             lang_served=lang_used,
-            billed=result.charged,
-            billed_amount_usd=result.amount,
+            billed=result.ok,
+            billed_amount_usd=result.charged,
             ip_hash=ip_hash,
         )
     )

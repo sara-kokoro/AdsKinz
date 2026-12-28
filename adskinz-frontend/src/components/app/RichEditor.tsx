@@ -9,7 +9,7 @@ import { getLang } from "@/i18n";
 import { sanitizeAdHtml } from "@/lib/sanitize";
 
 type Block = Record<string, any>;
-const EN: Record<string, string> = {"Titre": "Title", "Paragraphe": "Text", "Texte": "Text", "Citation": "Quote", "Citation centrée": "Pull quote", "Citation en exergue": "Pull quote", "Liste": "List", "Listes": "Lists", "Tableau": "Table", "Bloc repliable": "Collapsible", "Séparateur": "Divider", "Pied": "Footer", "Pied de page": "Footer", "Code": "Code", "Formule": "Formula", "Ancre": "Anchor", "Image": "Photo", "Vidéo ou GIF": "Video or GIF", "Collage": "Collage", "Diaporama": "Slideshow", "Boutons": "Buttons", "Bouton": "Button", "Médias": "Media", "Modèles": "Templates", "Carte": "Card", "Page vide": "Blank", "Liste à puces": "Bulleted list", "Liste numérotée": "Numbered list", "Liste cochée": "Checklist", "Écris quelque chose...": "Write something...", "Nom de l'ancre": "Anchor name", "Élément": "Item", "Case": "Cell", "Ligne en plus": "Add row", "Colonne en plus": "Add column", "Titre du bloc repliable": "Collapsible title", "Contenu caché": "Hidden content", "Ajouter une légende": "Add a caption", "Choisir une photo": "Choose a photo", "Choisir une vidéo ou un GIF (7 Mo max)": "Choose a video or GIF (7 MB max)", "Choisir des médias": "Choose media", "Nom du bouton": "Button name", "Texte à copier": "Text to copy", "Lien https://": "https:// link", "Ouvrir un lien": "Open a link", "Copier un texte": "Copy a text", "Enregistrer": "Save", "Fermer": "Close", "Annuler": "Undo", "Rétablir": "Redo", "Recevoir sur Telegram": "Send to my Telegram", "Monter": "Move up", "Descendre": "Move down", "Supprimer": "Delete", "Vérification auprès de Telegram...": "Checking with Telegram...", "Publication enregistrée.": "Post saved.", "Envoyée sur ton Telegram.": "Sent to your Telegram.", "Envoi en cours...": "Uploading...", "Le fichier doit faire moins de 7 Mo.": "The file must be under 7 MB.", "Format accepté : photo, GIF ou vidéo MP4.": "Accepted: photo, GIF or MP4 video.", "Sélectionne d'abord du texte.": "Select some text first.", "Adresse du lien": "Link address", "Quitter sans enregistrer ?": "Leave without saving?", "Remplacer le contenu actuel ?": "Replace current content?", "Échec": "Failed", "Sponsorisé via AdsKinz": "Sponsored via AdsKinz", "Premier avantage": "First benefit", "Nom de ta marque": "Your brand name", "Ta description": "Your description", "Ton titre": "Your title", "Ton argument fort": "Your key argument", "Les détails": "The details", "Découvrir": "Discover", "En savoir plus": "Learn more", "Avantage 1": "Benefit 1", "Avantage 2": "Benefit 2", "<b>Publicité</b>": "<b>Ad</b>"};
+const EN: Record<string, string> = {"Valider": "Done", "Écris au moins 10 caractères.": "Write at least 10 characters.", "Titre": "Title", "Paragraphe": "Text", "Texte": "Text", "Citation": "Quote", "Citation centrée": "Pull quote", "Citation en exergue": "Pull quote", "Liste": "List", "Listes": "Lists", "Tableau": "Table", "Bloc repliable": "Collapsible", "Séparateur": "Divider", "Pied": "Footer", "Pied de page": "Footer", "Code": "Code", "Formule": "Formula", "Ancre": "Anchor", "Image": "Photo", "Vidéo ou GIF": "Video or GIF", "Collage": "Collage", "Diaporama": "Slideshow", "Boutons": "Buttons", "Bouton": "Button", "Médias": "Media", "Modèles": "Templates", "Carte": "Card", "Page vide": "Blank", "Liste à puces": "Bulleted list", "Liste numérotée": "Numbered list", "Liste cochée": "Checklist", "Écris quelque chose...": "Write something...", "Nom de l'ancre": "Anchor name", "Élément": "Item", "Case": "Cell", "Ligne en plus": "Add row", "Colonne en plus": "Add column", "Titre du bloc repliable": "Collapsible title", "Contenu caché": "Hidden content", "Ajouter une légende": "Add a caption", "Choisir une photo": "Choose a photo", "Choisir une vidéo ou un GIF (7 Mo max)": "Choose a video or GIF (7 MB max)", "Choisir des médias": "Choose media", "Nom du bouton": "Button name", "Texte à copier": "Text to copy", "Lien https://": "https:// link", "Ouvrir un lien": "Open a link", "Copier un texte": "Copy a text", "Enregistrer": "Save", "Fermer": "Close", "Annuler": "Undo", "Rétablir": "Redo", "Recevoir sur Telegram": "Send to my Telegram", "Monter": "Move up", "Descendre": "Move down", "Supprimer": "Delete", "Vérification auprès de Telegram...": "Checking with Telegram...", "Publication enregistrée.": "Post saved.", "Envoyée sur ton Telegram.": "Sent to your Telegram.", "Envoi en cours...": "Uploading...", "Le fichier doit faire moins de 7 Mo.": "The file must be under 7 MB.", "Format accepté : photo, GIF ou vidéo MP4.": "Accepted: photo, GIF or MP4 video.", "Sélectionne d'abord du texte.": "Select some text first.", "Adresse du lien": "Link address", "Quitter sans enregistrer ?": "Leave without saving?", "Remplacer le contenu actuel ?": "Replace current content?", "Échec": "Failed", "Sponsorisé via AdsKinz": "Sponsored via AdsKinz", "Premier avantage": "First benefit", "Nom de ta marque": "Your brand name", "Ta description": "Your description", "Ton titre": "Your title", "Ton argument fort": "Your key argument", "Les détails": "The details", "Découvrir": "Discover", "En savoir plus": "Learn more", "Avantage 1": "Benefit 1", "Avantage 2": "Benefit 2", "<b>Publicité</b>": "<b>Ad</b>"};
 const tr = (s: string) => (getLang() === "en" ? (EN[s] ?? s) : s);
 const NAMES: Record<string, string> = {
   heading: "Titre", paragraph: "Paragraphe", quote: "Citation", pullquote: "Citation centrée",
@@ -69,7 +69,16 @@ function Rich({ html, hint, className, onChange, onEnter }: { html: string; hint
 
 type Legacy = { copy: string; buttonLabel: string; destinationUrl?: string; imageUrl: string | null };
 
-export function RichEditor({ campaignId, creativeId, legacy, fallbackUrl, onClose }: { campaignId: string; creativeId: string | null; legacy?: Legacy; fallbackUrl: string; onClose: () => void }) {
+export type RichDraft = { blocks: Block[]; copy: string; imageUrl: string | null; url: string };
+/** Publication composée avant que la campagne existe : rien n'est envoyé au serveur. */
+type DraftMode = { blocks: Block[] | null; onDone: (d: RichDraft) => void };
+
+/** Les boutons laissés sans lien mènent vers la destination de la campagne. */
+export const fillLinks = (blocks: Block[], link: string): Block[] => blocks.map((k) =>
+  k.type === "buttons" ? { ...k, buttons: k.buttons.map((x: Block) => (x.kind === "url" && !x.url ? { ...x, url: link } : x)) }
+    : k.blocks ? { ...k, blocks: fillLinks(k.blocks, link) } : k);
+
+export function RichEditor({ campaignId, creativeId, legacy, fallbackUrl, draft, onClose }: { campaignId?: string; creativeId: string | null; legacy?: Legacy; fallbackUrl: string; draft?: DraftMode; onClose: () => void }) {
   const client = useQueryClient();
   const [id, setId] = useState(creativeId);
   const [blocks, setBlocks] = useState<Block[]>([]);
@@ -87,13 +96,13 @@ export function RichEditor({ campaignId, creativeId, legacy, fallbackUrl, onClos
     ? [...(legacy.imageUrl ? [b("image", { url: legacy.imageUrl })] : []),
        ...lines(legacy.copy.replace(/&amp;(amp;)+/g, "&amp;")).filter((l) => l.trim()).map((text) => b("paragraph", { text })),
        b("buttons", { buttons: [{ label: legacy.buttonLabel, color: "blue", kind: "url", url: legacy.destinationUrl ?? fallbackUrl }] })]
-    : [b("heading"), b("paragraph")];
+    : [b("heading"), b("paragraph"), ...(draft ? [b("buttons")] : [])];
 
   useEffect(() => {
     document.body.style.overflow = "hidden";
     const load = creativeId
       ? apiFetch<{ blocks: Block[] | null }>(`/advertiser/campaigns/${campaignId}/creatives/${creativeId}/blocks`)
-      : Promise.resolve({ blocks: null });
+      : Promise.resolve({ blocks: draft?.blocks ?? null });
     load.then((r) => {
       const inner = r.blocks?.[0]?.type === "quote" ? r.blocks[0].blocks : null;
       setCard(Boolean(inner));
@@ -195,6 +204,19 @@ export function RichEditor({ campaignId, creativeId, legacy, fallbackUrl, onClos
     const json = { blocks: card ? [{ type: "quote", blocks: content }] : content };
     const buttons = content.find((k) => k.type === "buttons")?.buttons ?? [];
     const url = buttons.find((x: Block) => x.kind === "url")?.url || legacy?.destinationUrl || fallbackUrl;
+    if (draft) {
+      const kept = content.filter((k) => !(["image", "video"].includes(k.type) && !k.url));
+      const inner = card ? [{ type: "quote", blocks: kept }] : kept;
+      const copy = [...kept.map((k) => plain(k.text ?? k.title)), ...kept.flatMap((k) => k.items?.map((x: Block) => x.text) ?? [])].filter(Boolean).join("\n").trim();
+      if (copy.length < 10) return setMsg(tr("Écris au moins 10 caractères."));
+      draft.onDone({
+        blocks: inner,
+        copy: copy.slice(0, 800).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").slice(0, 900),
+        imageUrl: kept.find((k) => k.type === "image")?.url ?? null,
+        url: buttons.find((x: Block) => x.kind === "url")?.url ?? "",
+      });
+      return onClose();
+    }
     setBusy(true);
     setMsg(tr("Vérification auprès de Telegram..."));
     try {
@@ -345,8 +367,8 @@ export function RichEditor({ campaignId, creativeId, legacy, fallbackUrl, onClos
         <button type="button" className={tool} aria-label={tr("Fermer")} onClick={() => { if (!past.current.length || msg === tr("Publication enregistrée.") || window.confirm(tr("Quitter sans enregistrer ?"))) onClose(); }}><X className="h-5 w-5" /></button>
         <button type="button" className={tool} aria-label={tr("Annuler")} disabled={!past.current.length} onClick={() => travel(past, future)}><Undo2 className="h-5 w-5" /></button>
         <button type="button" className={`${tool} mr-auto`} aria-label={tr("Rétablir")} disabled={!future.current.length} onClick={() => travel(future, past)}><Redo2 className="h-5 w-5" /></button>
-        <button type="button" className={tool} aria-label={tr("Recevoir sur Telegram")} disabled={busy || !blocks.length} onClick={() => run("preview")}><Send className="h-5 w-5" /></button>
-        <button type="button" className={btnPrimary} disabled={busy || !blocks.length} onClick={() => run("save")}>{tr("Enregistrer")}</button>
+        {!draft && <button type="button" className={tool} aria-label={tr("Recevoir sur Telegram")} disabled={busy || !blocks.length} onClick={() => run("preview")}><Send className="h-5 w-5" /></button>}
+        <button type="button" className={btnPrimary} disabled={busy || !blocks.length} onClick={() => run("save")}>{tr(draft ? "Valider" : "Enregistrer")}</button>
       </header>
       {msg && <p role="status" className="border-b border-border px-4 py-2 text-[13px]">{msg}</p>}
       <main className="flex-1 overflow-y-auto px-4 py-4">

@@ -104,6 +104,8 @@ export type Campaign = {
   clicks: number;
   creatives: Creative[];
   createdAt: string;
+  dailyBudget?: number | null;
+  postsCount?: number | null;
 };
 export type ChannelStatus =
   | "pending_moderation"
