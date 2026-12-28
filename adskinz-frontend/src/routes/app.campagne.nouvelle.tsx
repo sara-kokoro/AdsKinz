@@ -1,5 +1,3 @@
-import { sanitizeAdHtml } from "@/lib/sanitize";
-import { apiFetch } from "@/lib/api/client";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -11,7 +9,18 @@ import { card } from "@/components/app/Q";
 import { CATEGORIES, LANGUAGES, LIMITS } from "@/lib/constants";
 import type { CampaignFormat } from "@/lib/api/types";
 import { t, getLang } from "@/i18n";
-import { RichEditor, fillLinks, type RichDraft } from "@/components/app/RichEditor";
+import { RichEditor } from "@/components/app/RichEditor";
+import { apiFetch } from "@/lib/api/client";
+
+type Draft = { blocks: any[] | null };
+const emptyDraft = (): Draft => ({ blocks: null });
+/** Texte, image et boutons d'une publication en blocs. */
+function read(blocks: any[] | null) {
+  const list = blocks?.[0]?.blocks ?? blocks ?? [];
+  const plain = (s: string) => new DOMParser().parseFromString(s, "text/html").body.textContent ?? "";
+  const copy = list.flatMap((k: any) => [k.text, k.title, ...(k.items ?? []).map((i: any) => i.text), ...(k.rows ?? []).flat()]).filter(Boolean).map((s: string) => plain(s)).join("\n").trim();
+  return { copy: copy.slice(0, 900), imageUrl: (list.find((k: any) => k.type === "image")?.url ?? null) as string | null };
+}
 
 export const Route = createFileRoute("/app/campagne/nouvelle")({ component: New });
 
@@ -32,7 +41,7 @@ function New() {
   const [url, setUrl] = useState("");
   const [lang, setLang] = useState<string>("all");
   const [cat, setCat] = useState<string | null>(null);
-  const [ads, setAds] = useState<RichDraft[]>([]);
+  const [ads, setAds] = useState<Draft[]>([emptyDraft()]);
   const [editing, setEditing] = useState<number | null>(null);
   const [budget, setBudget] = useState("");
   const [cpmInput, setCpm] = useState("");
@@ -53,21 +62,17 @@ function New() {
       return setErr(!target ? (en ? "Choose what to promote." : "Choisis ce que tu veux promouvoir.") : t("camp.theLinkMustStart"));
     if (step === 3) {
       if (name.trim().length < 3) return setErr(t("camp.enterANameOf"));
-      if (!ads.length) return setErr(en ? "Create your post." : "Crée ta publication.");
+      if (ads.some((d) => read(d.blocks).copy.length < LIMITS.minAdTextLength)) return setErr(t("camp.adTextMin", { min: LIMITS.minAdTextLength }));
     }
     setErr("");
     setStep(step + 1);
   };
-  const create = useApiMutation(async (v: { body: Parameters<typeof api.campaigns.create>[0]; budget: number; blocks: RichDraft["blocks"][] }) => {
-    const c = await api.campaigns.create(v.body);
-    // La mise en page est enregistrée avant la recharge : on ne diffuse pas une version incomplète.
-    try {
-      for (const [i, k] of c.creatives.entries()) {
-        await apiFetch(`/advertiser/campaigns/${c.id}/creatives/${k.id}/blocks`, { method: "PUT", json: { blocks: v.blocks[i] }, timeoutMs: 60000 });
-      }
-    } catch (e) {
-      toast.error(`${en ? "Layout not saved, campaign not funded" : "Mise en page non enregistrée, campagne non rechargée"}${e instanceof Error ? ` : ${e.message}` : ""}`);
-      return c;
+  const create = useApiMutation(async (v: { body: Parameters<typeof api.campaigns.create>[0]; budget: number }) => {
+    const c: any = await api.campaigns.create(v.body);
+    // Les blocs avant la recharge : la diffusion ne doit pas partir sans la mise en page.
+    for (const [i, d] of ads.entries()) {
+      await apiFetch(`/advertiser/campaigns/${c.id}/creatives/${c.creatives[i].id}/blocks`, { method: "PUT", json: { blocks: d.blocks }, timeoutMs: 60000 })
+        .catch((e) => { v.budget = 0; toast.error(e.message); });
     }
     // La campagne existe déjà : un solde insuffisant ne doit pas la faire échouer.
     if (v.budget > 0) return api.campaigns.fund(c.id, v.budget).catch(() => { toast.error(t("x.notFunded")); return c; });
@@ -80,7 +85,7 @@ function New() {
     const b = Number(budget);
     if (name.trim().length < 3) return setErr(t("camp.enterANameOf"));
     if (!/^https?:\/\//.test(link)) return setErr(t("camp.theLinkMustStart"));
-    if (!ads.length) return setErr(en ? "Create your post." : "Crée ta publication.");
+    if (ads.some((d) => read(d.blocks).copy.length < LIMITS.minAdTextLength)) return setErr(t("camp.adTextMin", { min: LIMITS.minAdTextLength }));
     if (b !== 0 && !(b >= LIMITS.minCampaignTopUp)) return setErr(`Budget minimum : $${LIMITS.minCampaignTopUp}.`);
     const cpmMin = format === "channel" ? 0.5 : 0.8;
     const cpm = cpmInput === "" ? cpmMin : Number(cpmInput);
@@ -89,7 +94,6 @@ function New() {
     setErr("");
     create.mutate({
       budget: b,
-      blocks: ads.map((d) => fillLinks(d.blocks, link)),
       body: {
         name,
         format,
@@ -97,7 +101,7 @@ function New() {
         category: cat,
         cpm,
         cpc: Number(cpc),
-        creatives: ads.map((d) => ({ copy: d.copy, imageUrl: d.imageUrl, buttonLabel: "Open", destinationUrl: d.url || link })),
+        creatives: ads.map((d) => ({ ...read(d.blocks), buttonLabel: "Open", destinationUrl: link })),
       },
     });
   };
@@ -138,20 +142,19 @@ function New() {
         <div className={card}><label className="block text-[13px] font-semibold">{t("camp.name")}<input className={`${inputCls} mt-1`} value={name} onChange={(e) => setName(e.target.value)} /></label></div>
       {ads.map((d, i) => (
         <div key={i} className={`${card} space-y-3`}>
-          {d.imageUrl && <img src={d.imageUrl} alt="" className="max-h-56 w-full rounded-2xl object-cover" />}
-          <div className="ad-html line-clamp-6 whitespace-pre-wrap break-words text-[14px]" dangerouslySetInnerHTML={{ __html: sanitizeAdHtml(d.copy) }} />
-          <div className="flex gap-4 text-[13px] font-semibold">
-            <button className="text-primary" onClick={() => setEditing(i)}>{en ? "Edit" : "Modifier"}</button>
-            <button className="text-danger" onClick={() => setAds(ads.filter((_, j) => j !== i))}>{t("common.delete")}</button>
+          <div className="flex items-center justify-between">
+            <p className="text-[13px] font-semibold">{t("x.creative", { n: i + 1 })}</p>
+            {i > 0 && <button className="text-[13px] font-semibold text-danger" onClick={() => setAds(ads.filter((_, j) => j !== i))}>{t("common.delete")}</button>}
           </div>
+          {d.blocks && <p className="line-clamp-4 whitespace-pre-line text-[13px] text-subtle">{read(d.blocks).copy}</p>}
+          <button type="button" className={`${btnPrimary} w-full`} onClick={() => setEditing(i)}>{d.blocks ? (en ? "Edit the post" : "Modifier la publication") : en ? "Write the post" : "Écrire la publication"}</button>
         </div>
       ))}
-      {ads.length < LIMITS.maxCreatives && <button className={`${ads.length ? btnGhost : btnPrimary} w-full`} onClick={() => setEditing(ads.length)}>{ads.length ? t("x.addCreative") : en ? "Create a post" : "Créer une publication"}</button>}
-      <p className="text-[12px] text-subtle">{en ? "Buttons without a link open your destination." : "Un bouton sans lien mène vers ta destination."}</p>
       {editing !== null && (
-        <RichEditor creativeId={null} fallbackUrl={link} onClose={() => setEditing(null)}
-          draft={{ blocks: ads[editing]?.blocks ?? null, onDone: (d) => setAds((all) => (editing < all.length ? all.map((x, j) => (j === editing ? d : x)) : [...all, d])) }} />
+        <RichEditor campaignId="" creativeId={null} fallbackUrl={link} draft={ads[editing].blocks}
+          onDraft={(blocks) => setAds((all) => all.map((x, j) => (j === editing ? { blocks } : x)))} onClose={() => setEditing(null)} />
       )}
+      {ads.length < LIMITS.maxCreatives && <button className={`${btnGhost} w-full`} onClick={() => setAds([...ads, emptyDraft()])}>{t("x.addCreative")}</button>}
       </>}
       {step === 4 && (
       <div className={`${card} space-y-3`}>

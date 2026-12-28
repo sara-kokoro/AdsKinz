@@ -174,8 +174,6 @@ export const api = {
     }) => apiFetch<Campaign>("/advertiser/campaigns", { method: "POST", json: b }),
     fund: (id: string, amount: number) =>
       apiFetch<Campaign>(`/advertiser/campaigns/${id}`, { method: "PATCH", json: { addBudget: amount } }),
-    updateSettings: (id: string, b: { cpm?: number; cpc?: number; dailyBudget?: number }) =>
-      apiFetch<Campaign>(`/advertiser/campaigns/${id}`, { method: "PATCH", json: b }),
     setStatus: (id: string, status: Campaign["status"]) =>
       apiFetch<Campaign>(`/advertiser/campaigns/${id}`, { method: "PATCH", json: { status } }),
     addCreative: (id: string, b: { copy: string; buttonLabel: string; destinationUrl: string; imageUrl: string | null }) =>
