@@ -360,9 +360,16 @@ async def update_campaign(
         # The only "recharge" action: moves money out of the wallet into this
         # campaign's isolated budget. Raises InsufficientBalanceError itself
         # if the wallet can't cover it.
+        first_funding = campaign.total_budget <= 0
         await billing_service.fund_campaign(
             session, advertiser=advertiser, campaign=campaign, amount=payload.add_budget
         )
+        # Première recharge, ou arrêt faute de solde : la campagne démarre seule.
+        # Une pause choisie par l'annonceur reste une pause.
+        if (first_funding and campaign.status == CampaignStatus.PAUSED.value) or (
+            campaign.status == CampaignStatus.PAUSED_INSUFFICIENT_BALANCE.value
+        ):
+            campaign.status = CampaignStatus.ACTIVE.value
         if campaign.status == CampaignStatus.STOPPED.value:
             campaign.status = CampaignStatus.ACTIVE.value
         if campaign.remaining_budget >= settings.CAMPAIGN_LOW_BALANCE_THRESHOLD:

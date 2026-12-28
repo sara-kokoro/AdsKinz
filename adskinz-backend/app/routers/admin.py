@@ -16,6 +16,8 @@
 
 from __future__ import annotations
 
+from app.core.rich_blocks import describe_blocks
+
 import uuid
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
@@ -36,7 +38,7 @@ from app.core.enums import (
 )
 from app.core.errors import NotFoundError, ValidationError
 from app.models.accounts import Advertiser, AdminUser, Publisher, RefreshToken
-from app.models.campaigns import Campaign, campaign_format_to_frontend
+from app.models.campaigns import Campaign, CampaignCreative, campaign_format_to_frontend
 from app.models.finance import Bep20Sweep, Deposit, PlatformRevenue, WalletAddress, Withdrawal
 from app.models.placements import Channel, MiniApp
 from app.models.tracking import Anomaly, AuditLog
@@ -286,6 +288,19 @@ async def queue_campaigns(
         .unique()
         .all()
     )
+    # Publications riches : la modération lit tout, y compris masqué et replié.
+    full: dict = {}
+    for creative in (
+        await session.execute(
+            select(CampaignCreative)
+            .where(
+                CampaignCreative.campaign_id.in_([r.id for r in rows]),
+                CampaignCreative.blocks.is_not(None),
+            )
+            .order_by(CampaignCreative.position)
+        )
+    ).scalars():
+        full.setdefault(creative.campaign_id, []).append(describe_blocks(creative.blocks))
     items = [
         QueueCampaignItem(
             id=str(row.id),
@@ -296,7 +311,7 @@ async def queue_campaigns(
             language=row.target_language,
             cpm=row.cpm_bid,
             budget=row.total_budget,
-            copy=row.ad_text,
+            copy="\n\n---\n\n".join(full[row.id]) if row.id in full else row.ad_text,
             buttonLabel=row.button_label,
             destinationUrl=row.destination_url,
             imageUrl=row.image_url,

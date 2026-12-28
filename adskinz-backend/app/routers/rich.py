@@ -9,7 +9,7 @@ import uuid
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
-from app.bot.rich import delete_message, post_rich, send_rich
+from app.bot.rich import post_rich, send_rich, send_text
 from app.config import settings
 from app.core.deps import CurrentAdvertiserDep, RateLimiter, SessionDep
 from app.core.errors import NotFoundError, ValidationError
@@ -42,7 +42,7 @@ def _plain(rich: str) -> str:
     return "\n".join(line for line in lines if line)
 
 
-async def _check_with_telegram(advertiser, session, rich: str) -> None:
+async def _check_with_telegram(advertiser, session, rich: str, origin: str) -> None:
     """Seul Telegram sait s'il accepte : on envoie un essai avant d'enregistrer."""
     account = await session.get(UserAccount, advertiser.account_id)
     chat_id = settings.RICH_CHECK_CHAT_ID or (account.telegram_id if account else None)
@@ -52,7 +52,8 @@ async def _check_with_telegram(advertiser, session, rich: str) -> None:
     if error:
         raise ValidationError(f"Telegram refuserait cette publication : {error}")
     if settings.RICH_CHECK_CHAT_ID:
-        await delete_message(chat_id, message_id)
+        # La copie reste dans le canal privé : c'est la pub entière, pour la modération.
+        await send_text(chat_id, f"Ci-dessus : {origin}")
 
 
 @router.get(_PATH)
@@ -76,7 +77,10 @@ async def save_blocks(
     plain = _plain(rich)
     if not plain:
         raise ValidationError("La publication doit contenir du texte.")
-    await _check_with_telegram(advertiser, session, rich + _FOOTER)
+    await _check_with_telegram(
+        advertiser, session, rich + _FOOTER,
+        f"campagne « {campaign.name} » ({campaign.id}), annonceur {advertiser.id}",
+    )
     creative.ad_text = html.escape(plain[:900], quote=False)[:900]
     creative.blocks = payload.blocks  # après ad_text, qui efface les anciens blocs
     creative_service.sync_primary_creative(campaign)

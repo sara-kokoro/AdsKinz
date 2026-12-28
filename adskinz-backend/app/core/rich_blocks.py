@@ -196,3 +196,22 @@ def render_blocks(blocks: list[dict], link: Callable[[str], str] = lambda url: u
         raise
     except ValueError as exc:
         raise BlockError("Une valeur de bloc est invalide.") from exc
+
+
+def describe_blocks(blocks: list) -> str:
+    """Tout ce que contient une publication, adresses comprises, en texte simple."""
+    found: list[str] = []
+
+    def walk(value: object, key: str = "") -> None:
+        if isinstance(value, dict):
+            for name, inner in value.items():
+                if name not in ("type", "color", "kind", "align", "style", "_k"):
+                    walk(inner, name)
+        elif isinstance(value, list):
+            for inner in value:
+                walk(inner, key)
+        elif isinstance(value, str) and value.strip():
+            found.append(value.strip())
+
+    walk(blocks)
+    return "\n".join(found)

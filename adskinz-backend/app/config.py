@@ -126,6 +126,9 @@ class Settings(BaseSettings):
 # ------------------------------------------------------------------ #
     # OpenRouter (ad copy generation + translations)
     # ------------------------------------------------------------------ #
+    OPENAI_API_KEY: str = ""
+    OPENAI_TEXT_MODEL: str = "gpt-6-luna"
+    AI_MONTHLY_BUDGET_USD: Decimal = Decimal("5")  # plafond de dépense de toute la plateforme
     OPENROUTER_API_KEY: str = ""  # à définir dans les variables d'environnement
     OPENROUTER_BASE_URL: str = "https://openrouter.ai/api/v1"
     OPENROUTER_MODEL: str = "anthropic/claude-haiku-4.5"

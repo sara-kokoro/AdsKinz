@@ -67,3 +67,5 @@ __all__ = [
     "campaign_status_to_frontend",
     "hd_wallet_index_seq",
 ]
+
+from app.models.ai import AiUsage  # noqa: E402,F401

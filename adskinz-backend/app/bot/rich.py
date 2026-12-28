@@ -164,3 +164,12 @@ async def delete_message(chat_id: int, message_id: int) -> None:
             await client.post(api, json={"chat_id": chat_id, "message_id": message_id})
     except httpx.HTTPError:
         pass  # un essai resté dans le canal privé est sans conséquence
+
+
+async def send_text(chat_id: int, text: str) -> None:
+    api = f"https://api.telegram.org/bot{settings.BOT_TOKEN}/sendMessage"
+    try:
+        async with httpx.AsyncClient(timeout=10) as client:
+            await client.post(api, json={"chat_id": chat_id, "text": text[:4000]})
+    except httpx.HTTPError:
+        pass  # un avis non remis ne doit jamais bloquer la diffusion

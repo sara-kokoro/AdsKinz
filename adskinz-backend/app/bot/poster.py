@@ -10,6 +10,7 @@ from app.config import settings
 from app.bot.rich import FORMATS, post_rich, render
 from app.core.ad_links import rewrite_links
 from app.core.rich_blocks import BlockError, render_blocks
+from app.services.post_alerts import alert_refused_post
 from app.core.security import generate_tracking_id
 from app.database import session_scope
 from app.models.tracking import ScheduledPost, TrackingLink
@@ -129,6 +130,8 @@ async def dispatch_posts(limit: int = 50) -> dict:
                     campaign.id,
                     scheduled_post.post_error,
                 )
+                if wants_rich:
+                    await alert_refused_post(session, campaign, creative.id, scheduled_post.post_error)
                 continue
 
             posted_at = datetime.now(UTC)

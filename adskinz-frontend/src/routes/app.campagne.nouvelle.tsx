@@ -147,6 +147,7 @@ function New() {
           <button className={chip(cat === null)} onClick={() => setCat(null)}>{t("camp.all")}</button>
           {CATEGORIES.map((c) => <button key={c.code} className={chip(cat === c.code)} onClick={() => setCat(c.code)}>{c.label}</button>)}
         </div>
+        {cat && <p className="mt-2 text-[12px] text-subtle">{getLang() === "en" ? "If this category has fewer than 15 channels, your ad is shown in all categories, adult channels included." : "Si cette catégorie compte moins de 15 canaux, ta pub est diffusée dans toutes les catégories, canaux adultes compris."}</p>}
       </div>
       )}
       {step === 5 && <>

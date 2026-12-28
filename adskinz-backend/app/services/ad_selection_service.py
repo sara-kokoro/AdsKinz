@@ -108,11 +108,14 @@ async def resolve_creative(
 # --------------------------------------------------------------------------- #
 # Eligibility
 # --------------------------------------------------------------------------- #
+MIN_CATEGORY_CHANNELS = 15
+
+
 def _eligible_query(*, formats: list[str], lang: str | None, category: str | None = None):
     """Base query for campaigns that may currently be served.
 
-    A campaign with no category goes everywhere; one with a category only goes
-    to placements of that same category.
+    A campaign with no category goes everywhere. One with a category stays in it
+    only once that category has MIN_CATEGORY_CHANNELS active channels.
     """
     stmt = (
         select(Campaign)
@@ -131,10 +134,21 @@ def _eligible_query(*, formats: list[str], lang: str | None, category: str | Non
             ),
         )
     )
+    # Une catégorie trop petite ne restreint rien : la pub part partout.
+    wide_enough = (
+        select(Channel.category)
+        .where(
+            Channel.status.in_(["active", "active_building_trust"]),
+            Channel.category.is_not(None),
+        )
+        .group_by(Channel.category)
+        .having(func.count(Channel.id) >= MIN_CATEGORY_CHANNELS)
+    )
+    everywhere = or_(Campaign.category.is_(None), Campaign.category.not_in(wide_enough))
     if category:
-        stmt = stmt.where(or_(Campaign.category.is_(None), Campaign.category == category))
+        stmt = stmt.where(or_(everywhere, Campaign.category == category))
     else:
-        stmt = stmt.where(Campaign.category.is_(None))
+        stmt = stmt.where(everywhere)
     if lang:
         stmt = stmt.where(Campaign.target_language.in_([lang, "all"]))
     return stmt.order_by(Campaign.cpm_bid.desc(), Campaign.created_at.asc())
