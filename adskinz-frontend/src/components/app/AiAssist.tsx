@@ -7,24 +7,28 @@ type Draft = { pourquoi: string[]; variantes: { nom: string; blocks: any[] }[]; 
 const clean = (s: string) => new DOMParser().parseFromString(s ?? "", "text/html").body.textContent ?? "";
 const COLORS: Record<string, string> = { blue: "bg-sky-500", green: "bg-emerald-500", red: "bg-red-500" };
 
-/** Aperçu d'une variante ; `left` limite les caractères pour l'écriture animée. */
-function Preview({ blocks, left }: { blocks: any[]; left: number }) {
+/** Aperçu d'une version ; `left` limite les caractères pour l'écriture animée. */
+function Preview({ blocks, left, media }: { blocks: any[]; left: number; media: any[] }) {
   let budget = left;
   const take = (s: string) => { const t = clean(s).slice(0, Math.max(budget, 0)); budget -= clean(s).length; return t; };
-  return (
-    <div className="space-y-2 rounded-2xl bg-background p-4 text-[14px]">
-      {blocks.map((k, i) => {
-        if (budget <= 0) return null;
-        if (k.type === "heading") return <p key={i} className="text-[18px] font-bold">{take(k.text)}</p>;
-        if (k.type === "quote") return <p key={i} className="border-l-4 border-primary pl-3">{take(k.text)}</p>;
-        if (k.type === "list") return <ul key={i}>{k.items.map((x: any, n: number) => <li key={n}>✓ {take(x.text)}</li>)}</ul>;
-        if (k.type === "table") return <table key={i} className="w-full"><tbody>{k.rows.map((r: string[], n: number) => <tr key={n}>{r.map((c, m) => <td key={m} className="border border-border p-2">{take(c)}</td>)}</tr>)}</tbody></table>;
-        if (k.type === "divider") return <hr key={i} className="border-border" />;
-        if (k.type === "buttons") return <div key={i} className="flex gap-2 animate-in zoom-in">{k.buttons.map((b: any, n: number) => <span key={n} className={`flex-1 rounded-xl py-2 text-center font-bold text-white ${COLORS[b.color] ?? COLORS.blue}`}>{b.label}</span>)}</div>;
-        return <p key={i}>{take(k.text)}</p>;
-      })}
-    </div>
-  );
+  const draw = (k: any, i: number): React.ReactNode => {
+    if (budget <= 0) return null;
+    switch (k.type) {
+      case "media": { const m = media[k.n]; return m?.url ? <figure key={i}>{m.type === "video" ? <video src={m.url} className="w-full rounded-lg" /> : <img src={m.url} alt="" className="w-full rounded-lg" />}<figcaption className="text-[12px] italic text-subtle">{take(k.caption ?? "")}</figcaption></figure> : null; }
+      case "heading": return <p key={i} className="text-[18px] font-bold">{take(k.text)}</p>;
+      case "quote": return <div key={i} className="space-y-2 border-l-4 border-primary pl-3">{k.blocks ? k.blocks.map(draw) : <p>{take(k.text)}</p>}</div>;
+      case "pullquote": return <p key={i} className="text-center text-[18px] italic">{take(k.text)}</p>;
+      case "footer": return <p key={i} className="text-[11px] text-subtle">{take(k.text)}</p>;
+      case "code": return <p key={i} className="rounded-lg bg-surface p-2 font-mono text-[12px]">{take(k.text)}</p>;
+      case "list": return <ul key={i}>{k.items.map((x: any, n: number) => <li key={n}>{k.style === "number" ? `${n + 1}.` : k.style === "check" ? "✓" : "•"} {take(x.text)}</li>)}</ul>;
+      case "table": return <table key={i} className="w-full"><tbody>{k.rows.map((r: string[], n: number) => <tr key={n}>{r.map((c, m) => <td key={m} className="border border-border p-2">{take(c)}</td>)}</tr>)}</tbody></table>;
+      case "details": return <p key={i} className="rounded-lg border border-border p-2 font-semibold">▸ {take(k.title)}</p>;
+      case "divider": return <hr key={i} className="border-border" />;
+      case "buttons": return <div key={i} className="flex gap-2 animate-in zoom-in">{k.buttons.map((b: any, n: number) => <span key={n} className={`flex-1 rounded-xl py-2 text-center font-bold text-white ${COLORS[b.color] ?? COLORS.blue}`}>{b.label}</span>)}</div>;
+      default: return <p key={i}>{take(k.text)}</p>;
+    }
+  };
+  return <div className="space-y-2 rounded-2xl bg-background p-4 text-[14px]">{blocks.map(draw)}</div>;
 }
 
 export function AiAssist({ current, link, brief: initial, onUse, onClose }: { current: any[]; link: string; brief?: string; onUse: (blocks: any[]) => void; onClose: () => void }) {
@@ -46,6 +50,7 @@ export function AiAssist({ current, link, brief: initial, onUse, onClose }: { cu
     return () => window.clearTimeout(timer);
   }, [draft, typed]);
 
+  const media = current.filter((k) => ["image", "video"].includes(k.type) && k.url);
   const generate = async (text = brief) => {
     setBusy(true);
     setError("");
@@ -53,7 +58,7 @@ export function AiAssist({ current, link, brief: initial, onUse, onClose }: { cu
     setTyped(0);
     setPick(0);
     try {
-      setDraft(await apiFetch<Draft>("/advertiser/ai/compose", { method: "POST", json: { brief: text.slice(0, 1500), current: JSON.stringify(current.filter((k) => !k.media && !k.url)).slice(0, 6000), link, length, goal, lang: en ? "en" : "fr" }, timeoutMs: 90000 }));
+      setDraft(await apiFetch<Draft>("/advertiser/ai/compose", { method: "POST", json: { brief: text.slice(0, 1500), current: JSON.stringify([...current.filter((k) => !["image", "video"].includes(k.type)).map(({ _k, ...k }) => k), ...media.map((m, n) => ({ type: "media", n, kind: m.type }))]).slice(0, 6000), link, length, goal, lang: en ? "en" : "fr" }, timeoutMs: 90000 }));
     } catch (e) {
       setError(e instanceof Error ? e.message : L("Échec", "Failed"));
     } finally {
@@ -70,9 +75,22 @@ export function AiAssist({ current, link, brief: initial, onUse, onClose }: { cu
   );
   const choose = () => {
     if (!draft) return;
-    const next = draft.variantes[pick].blocks;
-    const media = current.filter((k) => ["image", "video", "collage", "slideshow"].includes(k.type));
-    onUse([...media.map(({ _k, ...k }) => k), ...next]);
+    const used = new Set<number>();
+    const place = (list: any[]): any[] => list.flatMap((k) => {
+      if (k.type === "media") {
+        const m = media[k.n];
+        if (!m || used.has(k.n)) return [];
+        used.add(k.n);
+        const { _k, ...rest } = m;
+        return [{ ...rest, caption: k.caption ?? rest.caption }];
+      }
+      return [k.blocks && k.type === "quote" ? { ...k, blocks: place(k.blocks) } : k];
+    });
+    const next = place(draft.variantes[pick].blocks);
+    // Aucune image de l'annonceur n'est perdue : les oubliées vont en tête.
+    const left = media.filter((_, n) => !used.has(n)).map(({ _k, ...m }) => m);
+    const card = next[0]?.type === "quote" && next[0].blocks;
+    onUse(card ? [{ ...next[0], blocks: [...left, ...next[0].blocks] }] : [...left, ...next]);
   };
 
   return (
@@ -94,7 +112,7 @@ export function AiAssist({ current, link, brief: initial, onUse, onClose }: { cu
         <>
           {draft.lien && <p className="text-[12px] text-subtle">{draft.lu ? L("Page lue : ", "Page read: ") : L("Page illisible : ", "Page unreadable: ")}{draft.lien}</p>}
           <div className="flex gap-2 overflow-x-auto">{draft.variantes.map((v, i) => chip(v.nom || `${i + 1}`, pick === i, () => { setPick(i); setTyped(0); }))}</div>
-          <Preview key={pick} blocks={draft.variantes[pick].blocks} left={typed} />
+          <Preview key={pick} blocks={draft.variantes[pick].blocks} left={typed} media={media} />
           <button type="button" onClick={choose} className="min-h-12 w-full rounded-2xl bg-primary font-bold text-white">{L("Appliquer cette version", "Apply this version")}</button>
           <details className="rounded-2xl border border-border p-3 text-[13px]"><summary className="flex items-center gap-1 font-semibold"><ChevronDown className="h-4 w-4" />{L("Pourquoi", "Why")}</summary><ul className="mt-2 list-inside list-disc">{draft.pourquoi.map((w) => <li key={w}>{w}</li>)}</ul></details>
         </>

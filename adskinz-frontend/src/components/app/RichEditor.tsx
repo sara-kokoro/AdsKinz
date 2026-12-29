@@ -358,7 +358,7 @@ export function RichEditor({ campaignId, creativeId, legacy, fallbackUrl, onClos
         <button type="button" className={btnPrimary} disabled={busy || !blocks.length} onClick={() => run("save")}>{tr("Enregistrer")}</button>
       </header>
       {ai && blocks.length > 0 && <AiAssist current={blocks} link={fallbackUrl} brief={aiBrief} onClose={() => setAi(false)}
-        onUse={(next) => { change(tag(next)); setCard(false); setVersion((v) => v + 1); setAi(false); }} />}
+        onUse={(next) => { const inner = next[0]?.type === "quote" ? (next[0] as Block).blocks : null; change(tag(inner ?? next)); setCard(Boolean(inner)); setVersion((v) => v + 1); setAi(false); }} />}
       {msg && <p role="status" className="border-b border-border px-4 py-2 text-[13px]">{msg}</p>}
       <main className="flex-1 overflow-y-auto px-4 py-4">
         <div className={`mx-auto max-w-xl space-y-3 ${card ? "border-l-4 border-primary pl-3" : ""}`}>
