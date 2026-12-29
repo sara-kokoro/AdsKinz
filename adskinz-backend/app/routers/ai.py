@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import uuid
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Literal
@@ -20,7 +21,7 @@ from app.models.ai import AiUsage
 from app.models.campaigns import Campaign
 
 router = APIRouter(prefix="/advertiser/ai", tags=["adskinz ai"])
-QUOTAS = {"standard": {"improve": 5, "variants": 3}, "pro": {"improve": 50, "variants": 30}}
+QUOTAS = {"standard": {"improve": 5, "variants": 3}, "pro": {"improve": 50, "variants": 30, "image": 20, "campaign": 20}}
 _MIN_BUDGET = Decimal("10")
 # Dollars par million de tokens (gpt-6-luna : entrée, sortie).
 _PRICE_IN, _PRICE_OUT = Decimal("0.10"), Decimal("0.50")
@@ -80,7 +81,7 @@ async def overview(advertiser: CurrentAdvertiserDep, session: SessionDep) -> dic
     recent = (
         await session.execute(
             select(AiUsage)
-            .where(AiUsage.advertiser_id == advertiser.id, AiUsage.result.is_not(None))
+            .where(AiUsage.advertiser_id == advertiser.id, AiUsage.result.is_not(None), AiUsage.kind.in_(["improve", "variants"]))
             .order_by(AiUsage.created_at.desc())
             .limit(10)
         )
@@ -94,14 +95,14 @@ async def overview(advertiser: CurrentAdvertiserDep, session: SessionDep) -> dic
     }
 
 
-async def _ask_model(prompt: str) -> tuple[dict, Decimal]:
+async def _ask_model(prompt, system: str = _SYSTEM, key: str = "propositions") -> tuple[dict, Decimal]:
     async with httpx.AsyncClient(timeout=60) as client:
         response = await client.post(
             "https://api.openai.com/v1/chat/completions",
             headers={"Authorization": f"Bearer {settings.OPENAI_API_KEY}"},
             json={
                 "model": settings.OPENAI_TEXT_MODEL,
-                "messages": [{"role": "system", "content": _SYSTEM}, {"role": "user", "content": prompt}],
+                "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}],
                 "response_format": {"type": "json_object"},
                 "max_completion_tokens": 6000,
             },
@@ -109,7 +110,7 @@ async def _ask_model(prompt: str) -> tuple[dict, Decimal]:
         response.raise_for_status()
     data = response.json()
     result = json.loads(data["choices"][0]["message"]["content"])
-    if not result.get("propositions"):
+    if not result.get(key):
         raise ValueError("réponse vide")
     usage = data.get("usage", {})
     cost = (
@@ -118,8 +119,8 @@ async def _ask_model(prompt: str) -> tuple[dict, Decimal]:
     return result, cost
 
 
-@router.post("/write", dependencies=[Depends(RateLimiter("ai_write", 6, 60))])
-async def write(payload: WritePayload, advertiser: CurrentAdvertiserDep, session: SessionDep) -> dict:
+async def _reserve(session, advertiser, kind: str, request: dict) -> AiUsage:
+    """Contrôle l'accès, le quota et le plafond, puis réserve une utilisation."""
     if not settings.OPENAI_API_KEY:
         raise ValidationError("AdsKinz AI n'est pas encore activé.")
     # Verrou sur l'annonceur : deux clics simultanés ne dépassent pas le quota.
@@ -127,18 +128,23 @@ async def write(payload: WritePayload, advertiser: CurrentAdvertiserDep, session
     status = await _status(session, advertiser)
     if not status["eligible"]:
         raise ValidationError("Il faut une campagne avec au moins 10 $ de budget disponible.")
-    quota = status["quotas"][payload.action]
+    quota = status["quotas"].get(kind)
+    if quota is None:
+        raise ValidationError("Cet outil fait partie d'AdsKinz Pro.")
     if quota["used"] >= quota["limit"]:
         raise ValidationError("Quota du mois épuisé pour cet outil.")
     spent = await session.scalar(select(func.sum(AiUsage.cost_usd)).where(AiUsage.period == _period()))
     if (spent or 0) >= settings.AI_MONTHLY_BUDGET_USD:
         raise ValidationError("AdsKinz AI est en pause jusqu'au mois prochain.")
-
-    usage = AiUsage(
-        advertiser_id=advertiser.id, kind=payload.action, period=_period(), request=payload.model_dump()
-    )
-    session.add(usage)  # la place est réservée avant l'appel
+    usage = AiUsage(advertiser_id=advertiser.id, kind=kind, period=_period(), request=request)
+    session.add(usage)
     await session.commit()
+    return usage
+
+
+@router.post("/write", dependencies=[Depends(RateLimiter("ai_write", 6, 60))])
+async def write(payload: WritePayload, advertiser: CurrentAdvertiserDep, session: SessionDep) -> dict:
+    usage = await _reserve(session, advertiser, payload.action, payload.model_dump())
 
     words = {"short": "30 à 60", "medium": "60 à 120", "long": "120 à 200"}[payload.length]
     limit = 900 if payload.format == "normal" else 4500
@@ -161,3 +167,53 @@ async def write(payload: WritePayload, advertiser: CurrentAdvertiserDep, session
     usage.result, usage.cost_usd = result, cost
     await session.commit()
     return result
+
+
+_REVIEW = """Tu es AdsKinz AI. Tu donnes un avis sur une publicité Telegram, à partir des seuls
+éléments fournis. N'invente aucun chiffre, ne promets aucun résultat, ne prétends pas connaître
+la cause d'un faible CTR. Écris en {langue}. Réponds uniquement en JSON :
+{{"resume": "2 phrases", "points_forts": [], "a_ameliorer": [], "recommandations": []}}"""
+
+
+class AnalyzePayload(BaseModel):
+    kind: Literal["image", "campaign"]
+    image_url: str = Field(default="", max_length=500, alias="imageUrl")
+    campaign_id: uuid.UUID | None = Field(default=None, alias="campaignId")
+    lang: Literal["fr", "en"] = "fr"
+
+
+@router.post("/analyze", dependencies=[Depends(RateLimiter("ai_analyze", 6, 60))])
+async def analyze(payload: AnalyzePayload, advertiser: CurrentAdvertiserDep, session: SessionDep) -> dict:
+    if payload.kind == "image":
+        # Seules les images envoyées sur notre stockage sont analysées.
+        if not payload.image_url.startswith(settings.R2_PUBLIC_BASE_URL.rstrip("/") + "/"):
+            raise ValidationError("Envoie d'abord ton image.")
+        content = [
+            {"type": "text", "text": "Analyse cette affiche : lisibilité, composition, fautes visibles, appel à l'action."},
+            {"type": "image_url", "image_url": {"url": payload.image_url}},
+        ]
+    else:
+        campaign = await session.get(Campaign, payload.campaign_id) if payload.campaign_id else None
+        if campaign is None or campaign.advertiser_id != advertiser.id:
+            raise ValidationError("Choisis une de tes campagnes.")
+        views = campaign.impressions
+        content = (
+            f"Vues : {views}. Clics comptés : {campaign.clicks}. "
+            f"CTR : {(campaign.clicks / views * 100) if views else 0:.2f} %. "
+            f"Budget : {campaign.total_budget} $. Dépensé : {campaign.spent_usd} $.\n"
+            f"Si les vues sont trop peu nombreuses pour conclure, dis-le.\n<texte>\n{campaign.ad_text}\n</texte>"
+        )
+    usage = await _reserve(session, advertiser, payload.kind, payload.model_dump(mode="json"))
+    system = _REVIEW.format(langue="anglais" if payload.lang == "en" else "français")
+    try:
+        result, cost = await _ask_model(content, system, "resume")
+        clean = {"resume": str(result["resume"])}
+        for name in ("points_forts", "a_ameliorer", "recommandations"):
+            clean[name] = [str(x) for x in (result.get(name) or [])][:6]
+    except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError) as exc:
+        await session.delete(usage)
+        await session.commit()
+        raise ValidationError("L'IA n'a pas répondu. Réessaie dans un instant.") from exc
+    usage.result, usage.cost_usd = clean, cost
+    await session.commit()
+    return clean

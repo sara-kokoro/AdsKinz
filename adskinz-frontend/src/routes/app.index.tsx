@@ -1,3 +1,4 @@
+import { AiCard } from "@/components/app/AiCard";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowDownToLine, ArrowRight, ArrowUpRight, CircleDollarSign, Copy, Crown, Eye, Gift, Megaphone, MousePointer2, Plus, Radio, Smartphone, Sparkles, WalletCards } from "lucide-react";
@@ -88,6 +89,7 @@ function Home() {
         </Section>
       )}
 
+      {adv && <AiCard />}
       <div className="grid items-start gap-7 xl:grid-cols-[1.45fr_0.55fr]">
         <div>
           {adv ? <Section title={t("dash.campaignsToWatch")} action={<Link to="/app/campagne">{t("common.seeAll")} <ArrowRight className="inline h-3.5 w-3.5" /></Link>}>

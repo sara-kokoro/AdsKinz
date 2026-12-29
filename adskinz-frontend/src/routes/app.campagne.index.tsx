@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { q } from "@/hooks/use-api";
+import { AiCard } from "@/components/app/AiCard";
 import { PageHeader, btnPrimary } from "@/components/app/PageHeader";
 import { Q, Empty, rowCard } from "@/components/app/Q";
 import { StatusBadge } from "@/components/app/StatusBadge";
@@ -16,6 +17,7 @@ function List() {
   return (
     <div>
       <PageHeader title={t("camp.campaigns")} action={add} />
+      <AiCard />
       <Q q={camps} empty={<Empty text={t("camp.createYourFirstCampaign")} />}>
         {(cs) => <div className="space-y-2">{cs.map((c) => (
           <Link key={c.id} to="/app/campagne/$id" params={{ id: c.id }} className={rowCard}>
