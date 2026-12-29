@@ -423,7 +423,7 @@ class AdvertiserStatsResponse(APIModel):
     isPremium: bool = False
     premiumExpiresAt: datetime | None = None
     premiumAutoRenew: bool = True
-    premiumMonthlyPrice: Decimal = Decimal("9.99")
+    premiumMonthlyPrice: Decimal = Decimal("16")
     series: list[dict] = Field(default_factory=list)
 
 

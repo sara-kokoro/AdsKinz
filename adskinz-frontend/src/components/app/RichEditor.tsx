@@ -58,7 +58,7 @@ const COLORS: Record<string, string> = { blue: "bg-sky-500", green: "bg-emerald-
 /** Texte modifiable directement, avec sa mise en forme visible. */
 function Rich({ html, hint, className, onChange, onEnter }: { html: string; hint: string; className?: string; onChange: (v: string) => void; onEnter?: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (ref.current) ref.current.innerHTML = sanitizeAdHtml(html); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (ref.current) ref.current.innerHTML = sanitizeAdHtml(html).replace(/&amp;(amp;)+/g, "&amp;"); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div ref={ref} contentEditable suppressContentEditableWarning role="textbox" aria-label={tr(hint)} data-hint={tr(hint)}
       className={`min-h-7 break-words outline-hidden empty:before:text-subtle empty:before:content-[attr(data-hint)] ${className ?? ""}`}
@@ -70,13 +70,13 @@ function Rich({ html, hint, className, onChange, onEnter }: { html: string; hint
 
 type Legacy = { copy: string; buttonLabel: string; destinationUrl?: string; imageUrl: string | null };
 
-export function RichEditor({ campaignId, creativeId, legacy, fallbackUrl, onClose, draft, onDraft }: { draft?: any[] | null; onDraft?: (blocks: any[]) => void; campaignId: string; creativeId: string | null; legacy?: Legacy; fallbackUrl: string; onClose: () => void }) {
+export function RichEditor({ campaignId, creativeId, legacy, fallbackUrl, onClose, draft, onDraft, aiBrief }: { aiBrief?: string; draft?: any[] | null; onDraft?: (blocks: any[]) => void; campaignId: string; creativeId: string | null; legacy?: Legacy; fallbackUrl: string; onClose: () => void }) {
   const client = useQueryClient();
   const [id, setId] = useState(creativeId);
   const [blocks, setBlocks] = useState<Block[]>([]);
   const [card, setCard] = useState(false);
   const [menu, setMenu] = useState("");
-  const [ai, setAi] = useState(false);
+  const [ai, setAi] = useState(Boolean(aiBrief));
   const [active, setActive] = useState("");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
@@ -357,7 +357,7 @@ export function RichEditor({ campaignId, creativeId, legacy, fallbackUrl, onClos
         <button type="button" onClick={() => setAi(true)} className="mr-1 flex h-11 items-center gap-1 rounded-xl bg-linear-to-r from-sky-500 to-fuchsia-500 px-3 font-bold text-white"><Sparkles className="h-4 w-4" />IA</button>
         <button type="button" className={btnPrimary} disabled={busy || !blocks.length} onClick={() => run("save")}>{tr("Enregistrer")}</button>
       </header>
-      {ai && <AiAssist current={blocks.map((k) => plain(k.text)).join("\n").trim()} onClose={() => setAi(false)}
+      {ai && blocks.length > 0 && <AiAssist current={blocks} link={fallbackUrl} brief={aiBrief} onClose={() => setAi(false)}
         onUse={(next) => { change(tag(next)); setCard(false); setVersion((v) => v + 1); setAi(false); }} />}
       {msg && <p role="status" className="border-b border-border px-4 py-2 text-[13px]">{msg}</p>}
       <main className="flex-1 overflow-y-auto px-4 py-4">

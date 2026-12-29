@@ -1,82 +1,103 @@
-import { useEffect, useState } from "react";
-import { Sparkles, Wand2, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ChevronDown, Sparkles, Wand2, X } from "lucide-react";
 import { apiFetch } from "@/lib/api/client";
 import { getLang } from "@/i18n";
 
-type Draft = { pourquoi: string[]; blocks: any[] };
+type Draft = { pourquoi: string[]; variantes: { nom: string; blocks: any[] }[]; lu: boolean; lien: string };
+const clean = (s: string) => new DOMParser().parseFromString(s ?? "", "text/html").body.textContent ?? "";
+const COLORS: Record<string, string> = { blue: "bg-sky-500", green: "bg-emerald-500", red: "bg-red-500" };
 
-/** Une ligne lisible par bloc, pour l'écriture animée. */
-function outline(blocks: any[]): string {
-  const clean = (s: string) => new DOMParser().parseFromString(s ?? "", "text/html").body.textContent ?? "";
-  return blocks.map((k) => {
-    if (k.type === "list") return k.items.map((i: any) => `✓ ${clean(i.text)}`).join("\n");
-    if (k.type === "table") return k.rows.map((r: string[]) => r.map(clean).join("  |  ")).join("\n");
-    if (k.type === "buttons") return `[ ${k.buttons[0]?.label} ]`;
-    if (k.type === "details") return `${k.title} ▾`;
-    return clean(k.text);
-  }).filter(Boolean).join("\n\n");
+/** Aperçu d'une variante ; `left` limite les caractères pour l'écriture animée. */
+function Preview({ blocks, left }: { blocks: any[]; left: number }) {
+  let budget = left;
+  const take = (s: string) => { const t = clean(s).slice(0, Math.max(budget, 0)); budget -= clean(s).length; return t; };
+  return (
+    <div className="space-y-2 rounded-2xl bg-background p-4 text-[14px]">
+      {blocks.map((k, i) => {
+        if (budget <= 0) return null;
+        if (k.type === "heading") return <p key={i} className="text-[18px] font-bold">{take(k.text)}</p>;
+        if (k.type === "quote") return <p key={i} className="border-l-4 border-primary pl-3">{take(k.text)}</p>;
+        if (k.type === "list") return <ul key={i}>{k.items.map((x: any, n: number) => <li key={n}>✓ {take(x.text)}</li>)}</ul>;
+        if (k.type === "table") return <table key={i} className="w-full"><tbody>{k.rows.map((r: string[], n: number) => <tr key={n}>{r.map((c, m) => <td key={m} className="border border-border p-2">{take(c)}</td>)}</tr>)}</tbody></table>;
+        if (k.type === "divider") return <hr key={i} className="border-border" />;
+        if (k.type === "buttons") return <div key={i} className="flex gap-2 animate-in zoom-in">{k.buttons.map((b: any, n: number) => <span key={n} className={`flex-1 rounded-xl py-2 text-center font-bold text-white ${COLORS[b.color] ?? COLORS.blue}`}>{b.label}</span>)}</div>;
+        return <p key={i}>{take(k.text)}</p>;
+      })}
+    </div>
+  );
 }
 
-export function AiAssist({ current, onUse, onClose }: { current: string; onUse: (blocks: any[]) => void; onClose: () => void }) {
+export function AiAssist({ current, link, brief: initial, onUse, onClose }: { current: any[]; link: string; brief?: string; onUse: (blocks: any[]) => void; onClose: () => void }) {
   const en = getLang() === "en";
   const L = (fr: string, english: string) => (en ? english : fr);
-  const [brief, setBrief] = useState("");
+  const [brief, setBrief] = useState(initial ?? "");
+  const [length, setLength] = useState("short");
+  const [goal, setGoal] = useState("");
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [pick, setPick] = useState(0);
   const [typed, setTyped] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const full = draft ? outline(draft.blocks) : "";
-  const done = !!draft && typed >= full.length;
+  const started = useRef(false);
 
   useEffect(() => {
-    if (!draft || done) return;
-    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const timer = window.setTimeout(() => setTyped(still ? full.length : typed + 3), 16);
+    if (!draft || typed > 1500) return;
+    const timer = window.setTimeout(() => setTyped(typed + 4), 16);
     return () => window.clearTimeout(timer);
-  }, [draft, typed, done, full.length]);
+  }, [draft, typed]);
 
-  const generate = async () => {
+  const generate = async (text = brief) => {
     setBusy(true);
     setError("");
     setDraft(null);
     setTyped(0);
+    setPick(0);
     try {
-      setDraft(await apiFetch<Draft>("/advertiser/ai/compose", { method: "POST", json: { brief, current: current.slice(0, 4500), lang: en ? "en" : "fr" }, timeoutMs: 70000 }));
+      setDraft(await apiFetch<Draft>("/advertiser/ai/compose", { method: "POST", json: { brief: text.slice(0, 1500), current: JSON.stringify(current.filter((k) => !k.media && !k.url)).slice(0, 6000), link, length, goal, lang: en ? "en" : "fr" }, timeoutMs: 90000 }));
     } catch (e) {
       setError(e instanceof Error ? e.message : L("Échec", "Failed"));
     } finally {
       setBusy(false);
     }
   };
+  // Venu d'une analyse : l'IA applique les recommandations sans rien demander de plus.
+  useEffect(() => {
+    if (initial && !started.current) { started.current = true; generate(initial); }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const chip = (value: string, on: boolean, set: () => void) => (
+    <button key={value} type="button" onClick={set} className={`min-h-10 shrink-0 rounded-full border px-4 text-[13px] font-semibold transition ${on ? "border-primary bg-primary/20" : "border-border"}`}>{value}</button>
+  );
+  const choose = () => {
+    if (!draft) return;
+    const next = draft.variantes[pick].blocks;
+    const media = current.filter((k) => ["image", "video", "collage", "slideshow"].includes(k.type));
+    onUse([...media.map(({ _k, ...k }) => k), ...next]);
+  };
 
   return (
-    <div className="absolute inset-x-0 bottom-0 z-10 max-h-[85%] overflow-y-auto rounded-t-3xl border-t border-primary/40 bg-surface p-4 shadow-2xl animate-in slide-in-from-bottom duration-300">
-      <div className="mb-3 flex items-center gap-2">
+    <div className="absolute inset-x-0 bottom-0 z-10 max-h-[90%] space-y-3 overflow-y-auto rounded-t-3xl border-t border-primary/40 bg-surface p-4 shadow-2xl animate-in slide-in-from-bottom duration-300">
+      <div className="flex items-center gap-2">
         <span className="rounded-xl bg-linear-to-br from-sky-500 to-fuchsia-500 p-2 text-white"><Sparkles className={`h-5 w-5 ${busy ? "animate-spin" : ""}`} /></span>
         <b className="mr-auto">AdsKinz AI</b>
         <button type="button" aria-label={L("Fermer", "Close")} className="p-2" onClick={onClose}><X className="h-5 w-5" /></button>
       </div>
-      <textarea className="min-h-24 w-full rounded-2xl border border-border bg-background p-3 text-[14px] outline-hidden focus:border-primary" value={brief} maxLength={1500} onChange={(e) => setBrief(e.target.value)}
-        placeholder={L("Que veux-tu promouvoir ? Pour qui ? Quel est son avantage ?", "What do you promote? For whom? Why is it good?")} />
-      <button type="button" disabled={busy || brief.trim().length < 5} onClick={generate} className="mt-2 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-linear-to-r from-sky-500 to-fuchsia-500 font-bold text-white disabled:opacity-40">
-        <Wand2 className="h-5 w-5" />{busy ? L("Je réfléchis à ta pub...", "Designing your ad...") : draft ? L("Proposer autre chose", "Try another") : L("Créer ma publication", "Create my post")}
+      <textarea className="min-h-20 w-full rounded-2xl border border-border bg-background p-3 text-[14px] outline-hidden focus:border-primary" value={brief} maxLength={1500} onChange={(e) => setBrief(e.target.value)} placeholder={L("Que veux-tu promouvoir ? Ajoute ton lien, je le lirai.", "What do you promote? Add your link, I will read it.")} />
+      <div className="flex gap-2 overflow-x-auto">{([["short", L("Courte", "Short")], ["medium", L("Moyenne", "Medium")], ["long", L("Longue", "Long")]] as const).map(([v, name]) => chip(name, length === v, () => setLength(v)))}</div>
+      <div className="flex gap-2 overflow-x-auto">{[L("Des visiteurs", "Visitors"), L("Des abonnés", "Subscribers"), L("Des ventes", "Sales"), L("Des téléchargements", "Downloads")].map((g) => chip(g, goal === g, () => setGoal(goal === g ? "" : g)))}</div>
+      <button type="button" disabled={busy || brief.trim().length < 5} onClick={() => generate()} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-linear-to-r from-sky-500 to-fuchsia-500 font-bold text-white disabled:opacity-40">
+        <Wand2 className="h-5 w-5" />{busy ? L("Je lis ton lien et je compose...", "Reading your link and writing...") : L("Créer 3 versions", "Create 3 versions")}
       </button>
-      {busy && <div className="mt-3 space-y-2">{["w-3/4", "w-full", "w-2/3"].map((w) => <div key={w} className={`h-3 animate-pulse rounded-full bg-primary/25 ${w}`} />)}</div>}
-      {error && <p role="alert" className="mt-3 text-[13px] text-danger">{error}</p>}
+      {busy && ["w-3/4", "w-full", "w-2/3"].map((w) => <div key={w} className={`h-3 animate-pulse rounded-full bg-primary/25 ${w}`} />)}
+      {error && <p role="alert" className="text-[13px] text-danger">{error}</p>}
       {draft && (
-        <div className="mt-3 space-y-3">
-          <div className="whitespace-pre-line rounded-2xl bg-background p-4 text-[14px]">{full.slice(0, typed)}{!done && <span className="animate-pulse text-primary">▍</span>}</div>
-          {done && (
-            <>
-              <div className="rounded-2xl border border-primary/30 p-3 text-[13px] animate-in fade-in">
-                <p className="mb-1 font-semibold text-primary">{L("Pourquoi ces choix", "Why these choices")}</p>
-                <ul className="list-inside list-disc space-y-1">{draft.pourquoi.map((w) => <li key={w}>{w}</li>)}</ul>
-              </div>
-              <button type="button" onClick={() => onUse(draft.blocks)} className="min-h-12 w-full rounded-2xl bg-primary font-bold text-white">{L("Mettre dans l'éditeur", "Put it in the editor")}</button>
-              <p className="text-[11px] text-subtle">{L("Tu pourras tout modifier, et annuler avec la flèche.", "You can edit everything, and undo with the arrow.")}</p>
-            </>
-          )}
-        </div>
+        <>
+          {draft.lien && <p className="text-[12px] text-subtle">{draft.lu ? L("Page lue : ", "Page read: ") : L("Page illisible : ", "Page unreadable: ")}{draft.lien}</p>}
+          <div className="flex gap-2 overflow-x-auto">{draft.variantes.map((v, i) => chip(v.nom || `${i + 1}`, pick === i, () => { setPick(i); setTyped(0); }))}</div>
+          <Preview key={pick} blocks={draft.variantes[pick].blocks} left={typed} />
+          <button type="button" onClick={choose} className="min-h-12 w-full rounded-2xl bg-primary font-bold text-white">{L("Appliquer cette version", "Apply this version")}</button>
+          <details className="rounded-2xl border border-border p-3 text-[13px]"><summary className="flex items-center gap-1 font-semibold"><ChevronDown className="h-4 w-4" />{L("Pourquoi", "Why")}</summary><ul className="mt-2 list-inside list-disc">{draft.pourquoi.map((w) => <li key={w}>{w}</li>)}</ul></details>
+        </>
       )}
     </div>
   );

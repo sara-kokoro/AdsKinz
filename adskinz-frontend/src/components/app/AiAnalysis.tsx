@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { toast } from "sonner";
+import { RichEditor } from "@/components/app/RichEditor";
 import { Section, btnPrimary, inputCls } from "@/components/app/PageHeader";
 import { card } from "@/components/app/Q";
 import { apiFetch } from "@/lib/api/client";
@@ -9,6 +10,7 @@ import { getLang } from "@/i18n";
 type Review = { resume: string; points_forts: string[]; a_ameliorer: string[]; recommandations: string[] };
 
 export function AiAnalysis({ campaigns, pro, onDone }: { campaigns: any[]; pro: boolean; onDone: () => void }) {
+  const [applying, setApplying] = useState(false);
   const en = getLang() === "en";
   const L = (fr: string, english: string) => (en ? english : fr);
   const [busy, setBusy] = useState("");
@@ -58,6 +60,11 @@ export function AiAnalysis({ campaigns, pro, onDone }: { campaigns: any[]; pro: 
           {([[L("Points forts", "Strengths"), review.points_forts], [L("À améliorer", "To improve"), review.a_ameliorer], [L("Recommandations", "Recommendations"), review.recommandations]] as const).map(([title, items]) => items.length > 0 && (
             <div key={title}><p className="font-semibold">{title}</p><ul className="list-inside list-disc">{items.map((x) => <li key={x}>{x}</li>)}</ul></div>
           ))}
+          {campaignId && campaigns.find((c) => c.id === campaignId)?.creatives?.length > 0 && <button type="button" className={`${btnPrimary} w-full`} onClick={() => setApplying(true)}>{L("Appliquer avec l'IA", "Apply with AI")}</button>}
+          {applying && (() => { const c = campaigns.find((x) => x.id === campaignId); return (
+            <RichEditor campaignId={c.id} creativeId={c.creatives[0].id} legacy={c.creatives[0]} fallbackUrl={c.destinationUrl ?? ""} onClose={() => setApplying(false)}
+              aiBrief={`${L("Applique ces améliorations à ma publicité", "Apply these improvements to my ad")} : ${[...review.a_ameliorer, ...review.recommandations].join(" ; ")}`} />
+          ); })()}
           <p className="text-[11px] text-subtle">{L("Avis de l'IA, sans garantie de résultats.", "AI opinion, no guaranteed results.")}</p>
         </div>
       )}

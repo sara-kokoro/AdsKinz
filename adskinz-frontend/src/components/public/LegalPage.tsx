@@ -70,7 +70,7 @@ const TERMS: Item[] = [
     h: "8. Parrainage et abonnement Premium",
     p: [
       "Chaque utilisateur peut parrainer d'autres utilisateurs au moyen d'un lien ou d'un code personnel. Un éditeur perçoit une commission de 3 % sur les gains de ses filleuls ; un annonceur perçoit une commission de 5 % sur les dépôts de ses filleuls. Ces commissions sont créditées sur le solde gagné du parrain.",
-      "L'abonnement Premium annonceur, au tarif de 9,99 $ pour 30 jours, donne accès à un badge distinctif et, lorsque la fonctionnalité sera disponible, à la génération assistée par IA de visuels publicitaires. Le renouvellement n'est pas automatique sauf activation expresse de cette option par l'utilisateur, qui peut la désactiver à tout moment ; aucun remboursement au prorata n'est accordé en cas de résiliation en cours de période.",
+      "L'abonnement Premium annonceur, au tarif de 16 $ pour 30 jours, donne accès à un badge distinctif et, lorsque la fonctionnalité sera disponible, à la génération assistée par IA de visuels publicitaires. Le renouvellement n'est pas automatique sauf activation expresse de cette option par l'utilisateur, qui peut la désactiver à tout moment ; aucun remboursement au prorata n'est accordé en cas de résiliation en cours de période.",
     ],
   },
   {

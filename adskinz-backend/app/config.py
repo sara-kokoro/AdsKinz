@@ -158,7 +158,7 @@ class Settings(BaseSettings):
 
     # Publisher premium tier (poster/creative generation once an AI image
     # provider is picked — not wired up yet, only the subscription itself).
-    PREMIUM_MONTHLY_PRICE_USD: Decimal = Decimal("9.99")
+    PREMIUM_MONTHLY_PRICE_USD: Decimal = Decimal("16")
     PREMIUM_PERIOD_DAYS: int = 30
 
     # Referral program
