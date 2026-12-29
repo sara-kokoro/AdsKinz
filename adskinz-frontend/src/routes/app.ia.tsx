@@ -53,10 +53,10 @@ function Studio() {
   };
 
   const tools = [
-    { icon: PenLine, name: L("Rédacteur", "Copywriter"), ready: true, color: "from-sky-500/30" },
-    { icon: Image, name: L("Analyse d'image", "Image analysis"), ready: true, color: "from-emerald-500/30" },
+    { icon: PenLine, name: L("Rédacteur", "Copywriter"), target: "writer", ready: true, color: "from-sky-500/30" },
+    { icon: Image, name: L("Analyse d'image", "Image analysis"), target: "analysis", ready: true, color: "from-emerald-500/30" },
     { icon: ImagePlus, name: L("Affiches", "Posters"), color: "from-fuchsia-500/30" },
-    { icon: BarChart3, name: L("Analyse de campagne", "Campaign analysis"), ready: true, color: "from-orange-500/30" },
+    { icon: BarChart3, name: L("Analyse de campagne", "Campaign analysis"), target: "analysis", ready: true, color: "from-orange-500/30" },
     { icon: Globe, name: L("Recherche web", "Web research"), color: "from-cyan-500/30" },
   ];
   const select = (value: string, set: (v: string) => void, label: string, options: [string, string][]) => (
@@ -86,14 +86,15 @@ function Studio() {
 
       <div className="grid grid-cols-2 gap-3">
         {tools.map((tool) => (
-          <div key={tool.name} className={`rounded-2xl border border-border bg-linear-to-br ${tool.color} to-transparent p-4 ${tool.ready ? "" : "opacity-60"}`}>
+          <button type="button" key={tool.name} disabled={!tool.ready} onClick={() => document.getElementById(tool.target ?? "")?.scrollIntoView({ behavior: "smooth" })} className={`pressable text-left rounded-2xl border border-border bg-linear-to-br ${tool.color} to-transparent p-4 ${tool.ready ? "" : "opacity-60"}`}>
             <tool.icon className="h-6 w-6" />
             <p className="mt-2 text-[14px] font-semibold">{tool.name}</p>
             {!tool.ready && <p className="text-[11px] text-subtle">{L("Bientôt", "Coming soon")}</p>}
-          </div>
+          </button>
         ))}
       </div>
 
+      <div id="writer" />
       <Section title={L("Rédacteur publicitaire", "Ad copywriter")}>
         <div className={`${card} space-y-3`}>
           <textarea className={`${inputCls} min-h-32 py-3`} value={text} maxLength={4500} onChange={(e) => setText(e.target.value)} placeholder={L("Colle ton texte ou décris ton offre", "Paste your text or describe your offer")} />
@@ -133,6 +134,7 @@ function Studio() {
         </Section>
       )}
 
+      <div id="analysis" />
       {data && <AiAnalysis campaigns={list} pro={data.plan === "pro"} onDone={() => client.invalidateQueries({ queryKey: ["ai"] })} />}
 
       {!!data?.history.length && (

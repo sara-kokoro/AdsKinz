@@ -127,6 +127,7 @@ class Settings(BaseSettings):
     # OpenRouter (ad copy generation + translations)
     # ------------------------------------------------------------------ #
     OPENAI_API_KEY: str = ""
+    AI_OWNER_EMAILS: str = "abdoulmadjidkingceymarkouma@gmail.com"  # essais sans les 10 $
     OPENAI_TEXT_MODEL: str = "gpt-6-luna"
     AI_MONTHLY_BUDGET_USD: Decimal = Decimal("5")  # plafond de dépense de toute la plateforme
     OPENROUTER_API_KEY: str = ""  # à définir dans les variables d'environnement

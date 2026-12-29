@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, Image, LayoutTemplate, List, Bold, Check, Code2, EyeOff, Highlighter, Italic, Link2, Strikethrough, Subscript, Superscript, Underline, Plus, Redo2, Send, Square, Table, Trash2, Type, Undo2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Image, LayoutTemplate, List, Sparkles, Bold, Check, Code2, EyeOff, Highlighter, Italic, Link2, Strikethrough, Subscript, Superscript, Underline, Plus, Redo2, Send, Square, Table, Trash2, Type, Undo2, X } from "lucide-react";
 import { btnGhost, btnPrimary, inputCls } from "@/components/app/PageHeader";
 import { apiFetch } from "@/lib/api/client";
 import { api } from "@/lib/api/endpoints";
+import { AiAssist } from "@/components/app/AiAssist";
 import { getLang } from "@/i18n";
 import { sanitizeAdHtml } from "@/lib/sanitize";
 
@@ -75,6 +76,7 @@ export function RichEditor({ campaignId, creativeId, legacy, fallbackUrl, onClos
   const [blocks, setBlocks] = useState<Block[]>([]);
   const [card, setCard] = useState(false);
   const [menu, setMenu] = useState("");
+  const [ai, setAi] = useState(false);
   const [active, setActive] = useState("");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
@@ -352,8 +354,11 @@ export function RichEditor({ campaignId, creativeId, legacy, fallbackUrl, onClos
         <button type="button" className={tool} aria-label={tr("Annuler")} disabled={!past.current.length} onClick={() => travel(past, future)}><Undo2 className="h-5 w-5" /></button>
         <button type="button" className={`${tool} mr-auto`} aria-label={tr("Rétablir")} disabled={!future.current.length} onClick={() => travel(future, past)}><Redo2 className="h-5 w-5" /></button>
         {!onDraft && <button type="button" className={tool} aria-label={tr("Recevoir sur Telegram")} disabled={busy || !blocks.length} onClick={() => run("preview")}><Send className="h-5 w-5" /></button>}
+        <button type="button" onClick={() => setAi(true)} className="mr-1 flex h-11 items-center gap-1 rounded-xl bg-linear-to-r from-sky-500 to-fuchsia-500 px-3 font-bold text-white"><Sparkles className="h-4 w-4" />IA</button>
         <button type="button" className={btnPrimary} disabled={busy || !blocks.length} onClick={() => run("save")}>{tr("Enregistrer")}</button>
       </header>
+      {ai && <AiAssist current={blocks.map((k) => plain(k.text)).join("\n").trim()} onClose={() => setAi(false)}
+        onUse={(next) => { change(tag(next)); setCard(false); setVersion((v) => v + 1); setAi(false); }} />}
       {msg && <p role="status" className="border-b border-border px-4 py-2 text-[13px]">{msg}</p>}
       <main className="flex-1 overflow-y-auto px-4 py-4">
         <div className={`mx-auto max-w-xl space-y-3 ${card ? "border-l-4 border-primary pl-3" : ""}`}>
